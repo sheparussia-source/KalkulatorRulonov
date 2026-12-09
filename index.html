@@ -134,7 +134,7 @@
                         </div>
 
                         <div class="py-1">
-                            <input type="range" id="sliderRollDiam" min="100" max="800" step="1" value="235" class="diam-slider">
+                            <input type="range" id="sliderRollDiam" min="93" max="1200" step="any" value="235" class="diam-slider">
                             <div id="diamScaleTicks" class="diam-ticks-wrapper" aria-label="Шкала диаметров рулона в мм"></div>
                         </div>
                     </div>
@@ -178,6 +178,8 @@
                                 <span class="text-xs font-semibold text-slate-600">кг</span>
                             </div>
                         </div>
+
+                        <p id="rollLengthLimitWarning" role="status" hidden class="text-xs font-semibold text-amber-900"></p>
 
                         <!-- Переключатель режима пересчета при смене толщины или шпули -->
                         <div class="pt-2 border-t border-blue-200/60 flex items-center justify-between text-[11px] gap-1.5 flex-wrap">

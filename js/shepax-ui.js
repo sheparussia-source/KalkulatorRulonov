@@ -69,15 +69,10 @@
     return el ? el.textContent.trim() : '';
   }
 
-  function valOf(id) {
-    var el = document.getElementById(id);
-    return el ? String(el.value || '').trim() : '';
-  }
-
   function syncQuickBar() {
-    var d = valOf('inputRollDiam');
-    var b = valOf('inputWidth');
-    var h = valOf('inputThickness');
+    var d = state.rollDiam;
+    var b = state.rollWidth;
+    var h = state.thicknessMicrons;
     var len = textOf('resRollLength');
     var area = textOf('resRollArea');
     var gross = textOf('resRollGrossWeight');
@@ -98,11 +93,21 @@
   function buildSummaryText() {
     var lines = [
       'SHEPAX · Калькулятор рулонов',
-      'Рулон: Ø ' + valOf('inputRollDiam') + ' мм | Ширина ' + valOf('inputWidth') + ' мм | Толщина ' + valOf('inputThickness') + ' мкм (' + textOf('lblEffectiveThickness') + ')',
+      'Рулон: Ø ' + state.rollDiam + ' мм | Ширина ' + state.rollWidth + ' мм | Толщина ' + state.thicknessMicrons + ' мкм (' + textOf('lblEffectiveThickness') + ')',
       'Метраж: ' + textOf('resRollLength') + ' пог. м | Площадь: ' + textOf('resRollArea') + ' м² | Вес нетто/брутто: ' + textOf('resRollNetWeightMain') + ' / ' + textOf('resRollGrossWeight') + ' кг',
       'Паллета: ' + textOf('lblCanvasPalletDim') + ' | ' + textOf('badgeActiveSchemeName') + ' | ' + textOf('resTotalRolls') + ' шт (' + textOf('resRollsBreakdown') + ') | Брутто: ' + textOf('resPalletGrossWeight') + ' кг | ' + textOf('lblTotalPalletHeight'),
-      'Партия: ' + textOf('batchTotalRolls') + ' рул. | ' + textOf('batchTotalPallets') + ' палл. (' + textOf('batchFullPalletsBreakdown') + ') | Вес брутто: ' + textOf('batchTotalGrossKg') + ' кг'
+      'Партия: ' + textOf('batchTotalRolls') + ' рул. | ' + (textOf('batchTotalPallets') === '—'
+        ? textOf('batchFullPalletsBreakdown')
+        : textOf('batchTotalPallets') + ' палл. (' + textOf('batchFullPalletsBreakdown') + ') | Вес брутто: ' + textOf('batchTotalGrossKg') + ' кг')
     ];
+    var limits = textOf('palletLimitsStatusText');
+    var layout = document.getElementById('overhangWarningBanner');
+    var warnings = [
+      textOf('rollLengthLimitWarning'),
+      limits.startsWith('✓') ? '' : limits,
+      layout && !layout.classList.contains('hidden') ? textOf('overhangWarningText') : ''
+    ].filter(Boolean);
+    if (warnings.length) lines.push('Предупреждения:', ...warnings);
     return lines.join('\n');
   }
 
@@ -308,7 +313,7 @@
     });
 
     /* Mirror live KPI outputs into sticky summary bar without altering ui.js */
-    var watchIds = ['resRollLength', 'resRollArea', 'resRollGrossWeight', 'resTotalRolls', 'resPalletGrossWeight', 'batchTotalPallets'];
+    var watchIds = ['resRollLength', 'resRollArea', 'resRollGrossWeight', 'resRollSpecSub', 'resTotalRolls', 'resPalletGrossWeight', 'batchTotalPallets'];
     var observer = new MutationObserver(syncQuickBar);
     watchIds.forEach(function (id) {
       var el = document.getElementById(id);

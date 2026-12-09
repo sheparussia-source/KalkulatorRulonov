@@ -344,7 +344,7 @@ function doesSchemeFitPallet(scheme, palletW, palletH, rollDiam, gapMm) {
 }
 
 function computeMaxAllowedTiers(calc) {
-    let bestTiers = 1;
+    let bestTiers = 0;
     const wrapW = state.useInterlayer ? state.stretchWrapWeightKg : 0;
     const sheetW = state.useInterlayer ? state.interlayerWeightKg : 0;
     const upperLimit = (state.orientation === 'horizontal' && state.horizStackType === 'pyramid')
@@ -352,7 +352,7 @@ function computeMaxAllowedTiers(calc) {
         : 15;
 
     for (let t = 1; t <= upperLimit; t++) {
-        const st = calculatePalletStructureForTiers(t, calc.D, calc.B, state.rollGap);
+        const st = calculatePalletStructureForTiers(t, calc.rawD, calc.B, state.rollGap);
         if (st.totalRollsOnPallet <= 0) break;
         const grossW = st.totalRollsOnPallet * calc.grossWeightKg
             + state.palletWoodWeight
@@ -360,7 +360,7 @@ function computeMaxAllowedTiers(calc) {
 
         if (st.totalHeightMm <= state.maxHeightLimitMm && grossW <= state.maxWeightLimitKg) {
             bestTiers = t;
-        } else if (t > 1) {
+        } else {
             break;
         }
     }

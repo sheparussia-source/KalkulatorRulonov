@@ -2,25 +2,28 @@
 /***********************************************************************
  * 0. ТОЧНАЯ ЛИНЕЙНАЯ ШКАЛА ВНЕШНЕГО ДИАМЕТРА РУЛОНА (D)
  ***********************************************************************/
-const DIAM_SLIDER_MIN = 100;
-const DIAM_SLIDER_MAX = 800;
+const MAX_ROLL_DIAMETER = 1200;
 const DIAM_SCALE_TICKS = [
-    { value: 100, label: '100 мм' },
     { value: 200, label: '200' },
     { value: 240, label: '240' },
     { value: 295, label: '295' },
     { value: 400, label: '400' },
     { value: 600, label: '600' },
-    { value: 800, label: '800 мм' }
+    { value: 800, label: '800' },
+    { value: MAX_ROLL_DIAMETER, label: '1200 мм' }
 ];
 
 function buildDiameterScaleTicks() {
     const container = document.getElementById('diamScaleTicks');
     if (!container) return;
 
-    const span = DIAM_SLIDER_MAX - DIAM_SLIDER_MIN;
-    container.innerHTML = DIAM_SCALE_TICKS.map(tick => {
-        const pct = Math.max(0, Math.min(100, ((tick.value - DIAM_SLIDER_MIN) / span) * 100));
+    const min = minRollDiameter();
+    if (container.dataset.diameterMin === String(min)) return;
+    container.dataset.diameterMin = String(min);
+    const span = MAX_ROLL_DIAMETER - min;
+    const ticks = [{ value: min, label: min + ' мм' }, ...DIAM_SCALE_TICKS.filter(tick => tick.value - min >= 50)];
+    container.innerHTML = ticks.map(tick => {
+        const pct = (tick.value - min) / span * 100;
         return `
             <div class="diam-tick-item" data-tick-value="${tick.value}" style="left: ${pct.toFixed(4)}%;"
                  onclick="setQuickDiam(${tick.value})" title="Установить диаметр ${tick.value} мм">
@@ -36,8 +39,9 @@ function updateDiameterSliderVisual(currentDiam) {
     const ticksContainer = document.getElementById('diamScaleTicks');
     if (!slider) return;
 
-    const clamped = Math.max(DIAM_SLIDER_MIN, Math.min(DIAM_SLIDER_MAX, currentDiam));
-    const pct = ((clamped - DIAM_SLIDER_MIN) / (DIAM_SLIDER_MAX - DIAM_SLIDER_MIN)) * 100;
+    const min = minRollDiameter();
+    const clamped = clampRollDiameter(currentDiam);
+    const pct = (clamped - min) / (MAX_ROLL_DIAMETER - min) * 100;
 
     slider.style.background = `linear-gradient(to right, #2563eb 0%, #2563eb ${pct.toFixed(3)}%, #cbd5e1 ${pct.toFixed(3)}%, #cbd5e1 100%)`;
 
@@ -93,6 +97,29 @@ const state = {
     schemes: []
 };
 
+let lengthLimitWarning = '';
+
+function minRollDiameter() {
+    return state.coreInnerDiam + 2 * Math.max(0, state.coreWall) + 1;
+}
+
+function clampRollDiameter(diameter) {
+    return Math.min(MAX_ROLL_DIAMETER, Math.max(minRollDiameter(), diameter));
+}
+
+function parseUserNumber(raw) {
+    const text = String(raw ?? '').trim();
+    if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d+)?|[.,]\d+)$/.test(text)) return NaN;
+    const number = Number(text.replace(/[ \u00a0\u202f]/g, '').replace(',', '.'));
+    return Number.isFinite(number) ? number : NaN;
+}
+
+function acceptRollDiameter(diameter) {
+    state.exactLockedLength = null;
+    lengthLimitWarning = '';
+    state.rollDiam = clampRollDiameter(diameter);
+}
+
 function calculateAll() {
     const d_inner = state.coreInnerDiam;
     const wall = state.coreWall > 0 ? state.coreWall : 0;
@@ -147,6 +174,7 @@ function calculateAll() {
 
     return {
         D: Math.round(D * 10) / 10,
+        rawD: D,
         d_inner,
         d_core,
         h_um,
@@ -237,8 +265,8 @@ function drawTopViewCanvas(calc) {
 
     if (state.orientation === 'vertical') {
         const scheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
-        const pts = getActualRollPositionsMm(scheme, palletDim.w, palletDim.h, calc.D, state.rollGap);
-        const rMm = calc.D / 2;
+        const pts = getActualRollPositionsMm(scheme, palletDim.w, palletDim.h, calc.rawD, state.rollGap);
+        const rMm = calc.rawD / 2;
         const rPx = rMm * scale;
         const coreRPx = (calc.d_core / 2) * scale;
 
@@ -247,7 +275,7 @@ function drawTopViewCanvas(calc) {
         for (let i = 0; i < pts.length; i++) {
             for (let j = i + 1; j < pts.length; j++) {
                 const dist = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
-                const overlap = calc.D - dist;
+                const overlap = calc.rawD - dist;
                 if (overlap > 1.5) {
                     hasOverlap = true;
                     overlappingIndices.add(i);
@@ -327,7 +355,7 @@ function drawTopViewCanvas(calc) {
 
         occupiedAreaMm2 = pts.length * Math.PI * rMm * rMm;
 
-        const effectiveD = calc.D + state.rollGap;
+        const effectiveD = calc.rawD + state.rollGap;
         const exceedsSchemeMax = scheme && effectiveD > scheme.maxDiam && hasOverhang;
         const banner = document.getElementById('overhangWarningBanner');
         const bannerText = document.getElementById('overhangWarningText');
@@ -338,15 +366,17 @@ function drawTopViewCanvas(calc) {
             const overhangY = Math.max(0, Math.round((maxY - minY) - palletDim.h));
             if (hasOverlap) {
                 bannerText.textContent = `Внимание: рулоны наезжают друг на друга (нахлест до ${Math.round(maxOverlapMm)} мм)! Уменьшите диаметр или измените расстановку.`;
-            } else {
+            }
+            if (hasOverhang) {
                 const gapInfo = state.rollGap > 0 ? ` + зазор ${state.rollGap} мм = шаг ${effectiveD} мм` : '';
-                bannerText.textContent = `Внимание: рулоны выступают за края паллеты (Ø ${calc.D} мм${gapInfo}). Свес за края паллеты: ~${Math.max(1, overhangX, overhangY)} мм.`;
+                const overhang = `Внимание: рулоны выступают за края паллеты (Ø ${calc.rawD} мм${gapInfo}). Свес за края паллеты: ~${Math.max(1, overhangX, overhangY)} мм.`;
+                bannerText.textContent = hasOverlap ? bannerText.textContent + ' ' + overhang : overhang;
             }
         } else {
             banner.classList.add('hidden');
         }
     } else {
-        const horiz = calculateHorizontalLayout(palletDim.w, palletDim.h, calc.D, state.rollWidth, state.horizAxis, state.rollGap);
+        const horiz = calculateHorizontalLayout(palletDim.w, palletDim.h, calc.rawD, state.rollWidth, state.horizAxis, state.rollGap);
         const banner = document.getElementById('overhangWarningBanner');
         const bannerText = document.getElementById('overhangWarningText');
 
@@ -392,7 +422,7 @@ function drawTopViewCanvas(calc) {
             banner.classList.add('hidden');
         }
 
-        occupiedAreaMm2 = horiz.rects.length * calc.D * state.rollWidth;
+        occupiedAreaMm2 = horiz.rects.length * calc.rawD * state.rollWidth;
     }
 
     ctx.restore();
@@ -659,8 +689,8 @@ function drawSideViewCanvas(calc) {
 
     if (state.orientation === 'vertical') {
         const scheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
-        const pts = getActualRollPositionsMm(scheme, pW, pH, calc.D, state.rollGap);
-        const rMm = calc.D / 2;
+        const pts = getActualRollPositionsMm(scheme, pW, pH, calc.rawD, state.rollGap);
+        const rMm = calc.rawD / 2;
         const rollH = state.rollWidth;
         const sheetH = state.useInterlayer ? Math.max(0, state.interlayerThickMm) : 0;
         const sheetMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
@@ -684,14 +714,14 @@ function drawSideViewCanvas(calc) {
                     pt.y + rMm > pH + 2.5
                 );
 
-                const rollMesh = create3DRollMesh(calc.D, calc.d_core, rollH, isOut, t);
+                const rollMesh = create3DRollMesh(calc.rawD, calc.d_core, rollH, isOut, t);
                 rollMesh.position.set(pt.x - pW / 2, centerY, pt.y - pH / 2);
                 group.add(rollMesh);
             });
         }
     } else {
-        const horiz = calculateHorizontalLayout(pW, pH, calc.D, state.rollWidth, state.horizAxis, state.rollGap);
-        const rMm = calc.D / 2;
+        const horiz = calculateHorizontalLayout(pW, pH, calc.rawD, state.rollWidth, state.horizAxis, state.rollGap);
+        const rMm = calc.rawD / 2;
         const rollLen = state.rollWidth;
         const g = Math.max(0, state.rollGap);
         const isAlongLength = (state.horizAxis === 'along_length');
@@ -706,8 +736,8 @@ function drawSideViewCanvas(calc) {
         const totalAxialSpan = axialCount * rollLen + (axialCount - 1) * g;
         const startAxial = -totalAxialSpan / 2 + rollLen / 2;
 
-        const pitchDiam = calc.D + g;
-        const totalBaseDiamSpan = baseDiamCount * calc.D + (baseDiamCount - 1) * g;
+        const pitchDiam = calc.rawD + g;
+        const totalBaseDiamSpan = baseDiamCount * calc.rawD + (baseDiamCount - 1) * g;
         const startBaseDiam = -totalBaseDiamSpan / 2 + rMm;
 
         if (isPyramid && sheetH > 0) {
@@ -722,7 +752,7 @@ function drawSideViewCanvas(calc) {
             if (countAlongD <= 0) break;
 
             if (!isPyramid && sheetH > 0) {
-                const sheetCenterY = palletWoodH + t * (calc.D + sheetH) + sheetH / 2;
+                const sheetCenterY = palletWoodH + t * (calc.rawD + sheetH) + sheetH / 2;
                 const sGeo = new THREE.BoxGeometry(pW - 10, Math.max(3, sheetH), pH - 10);
                 const sMesh = new THREE.Mesh(sGeo, sheetMat);
                 sMesh.position.set(0, sheetCenterY, 0);
@@ -731,8 +761,8 @@ function drawSideViewCanvas(calc) {
 
             const rowShiftD = isPyramid ? t * (pitchDiam / 2) : 0;
             const centerY = isPyramid
-                ? palletWoodH + sheetH + rMm + t * (calc.D * (Math.sqrt(3) / 2))
-                : palletWoodH + t * (calc.D + sheetH) + sheetH + rMm;
+                ? palletWoodH + sheetH + rMm + t * (calc.rawD * (Math.sqrt(3) / 2))
+                : palletWoodH + t * (calc.rawD + sheetH) + sheetH + rMm;
 
             for (let dIdx = 0; dIdx < countAlongD; dIdx++) {
                 const posDiam = startBaseDiam + rowShiftD + dIdx * pitchDiam;
@@ -750,7 +780,7 @@ function drawSideViewCanvas(calc) {
                         zPos + halfSpanZ > pH / 2 + 2.5
                     );
 
-                    const rollMesh = create3DRollMesh(calc.D, calc.d_core, rollLen, isOut, t);
+                    const rollMesh = create3DRollMesh(calc.rawD, calc.d_core, rollLen, isOut, t);
 
                     if (isAlongLength) {
                         rollMesh.rotation.z = Math.PI / 2;
@@ -905,8 +935,10 @@ function triggerOptimalScheme() {
 function autoFitTiersToLimits() {
     const calc = calculateAll();
     const bestTiers = computeMaxAllowedTiers(calc);
-    state.tiers = bestTiers;
-    document.getElementById('inputTiers').value = bestTiers;
+    if (bestTiers > 0) {
+        state.tiers = bestTiers;
+        document.getElementById('inputTiers').value = bestTiers;
+    }
     updateUI();
 }
 
@@ -918,8 +950,8 @@ function renderPiecesInRoll(lengthMeters) {
     el.hidden = !text;
 }
 
-function updateBatchCalculationUI(calc) {
-    const batch = computeBatch(calc);
+function updateBatchCalculationUI(calc, maxAllowedTiers) {
+    const batch = computeBatch(calc, maxAllowedTiers);
     const totalRollsNeeded = batch.totalRollsNeeded;
     const rollsPerPallet = batch.rollsPerPallet;
     const totalPallets = batch.totalPallets;
@@ -930,8 +962,10 @@ function updateBatchCalculationUI(calc) {
     document.getElementById('batchTotalRolls').textContent = totalRollsNeeded.toLocaleString('ru-RU');
     document.getElementById('batchTotalLengthSub').textContent = `${Math.round(batch.actualLengthM).toLocaleString('ru-RU')} пог. м`;
 
-    document.getElementById('batchTotalPallets').textContent = totalPallets.toLocaleString('ru-RU');
-    if (remainderRolls > 0 && fullPallets > 0) {
+    document.getElementById('batchTotalPallets').textContent = batch.canPack ? totalPallets.toLocaleString('ru-RU') : '—';
+    if (!batch.canPack) {
+        document.getElementById('batchFullPalletsBreakdown').textContent = NO_VALID_TIERS;
+    } else if (remainderRolls > 0 && fullPallets > 0) {
         document.getElementById('batchFullPalletsBreakdown').textContent = `${fullPallets} полн. + 1 неполн.`;
     } else if (remainderRolls > 0 && fullPallets === 0) {
         document.getElementById('batchFullPalletsBreakdown').textContent = `1 неполная паллета`;
@@ -946,11 +980,15 @@ function updateBatchCalculationUI(calc) {
     } else {
         document.getElementById('batchLastPalletRolls').textContent = `—`;
     }
-    document.getElementById('batchLastPalletSpecs').textContent = `Вес: ${Math.round(batch.lastPalletGrossKg)} кг | Выс: ${batch.lastPalletHeightMm} мм`;
+    document.getElementById('batchLastPalletSpecs').textContent = batch.canPack
+        ? `Вес: ${Math.round(batch.lastPalletGrossKg)} кг | Выс: ${batch.lastPalletHeightMm} мм` : '—';
 
-    document.getElementById('batchTotalGrossKg').textContent = Math.round(batch.totalBatchGrossKg).toLocaleString('ru-RU');
+    document.getElementById('batchTotalGrossKg').textContent = batch.canPack
+        ? Math.round(batch.totalBatchGrossKg).toLocaleString('ru-RU') : '—';
     const imprSuffix = state.printStepMm > 0 ? ` | Отт: ${batch.actualImpressionsWhole.toLocaleString('ru-RU')}` : '';
-    document.getElementById('batchConsumablesSub').textContent = `Шпуль: ${totalRollsNeeded} шт | Листов: ${batch.totalSheetsAllPallets} л.${imprSuffix}`;
+    document.getElementById('batchConsumablesSub').textContent = batch.canPack
+        ? `Шпуль: ${totalRollsNeeded} шт | Листов: ${batch.totalSheetsAllPallets} л.${imprSuffix}` : '—';
+    document.getElementById('btnSaveComparison').disabled = !batch.canPack;
     renderComparison(calc, batch);
 }
 
@@ -987,15 +1025,25 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     }
 
     const inputRollDiamEl = document.getElementById('inputRollDiam');
-    if (inputRollDiamEl && document.activeElement !== inputRollDiamEl) {
-        inputRollDiamEl.value = calc.D;
+    if (inputRollDiamEl) {
+        inputRollDiamEl.min = minRollDiameter();
+        inputRollDiamEl.max = MAX_ROLL_DIAMETER;
+        if (document.activeElement !== inputRollDiamEl) inputRollDiamEl.value = calc.rawD;
     }
 
     const sliderRollDiamEl = document.getElementById('sliderRollDiam');
-    if (sliderRollDiamEl && document.activeElement !== sliderRollDiamEl) {
-        sliderRollDiamEl.value = Math.min(DIAM_SLIDER_MAX, Math.max(DIAM_SLIDER_MIN, Math.round(calc.D)));
+    if (sliderRollDiamEl) {
+        sliderRollDiamEl.min = minRollDiameter();
+        sliderRollDiamEl.max = MAX_ROLL_DIAMETER;
+        sliderRollDiamEl.value = calc.rawD;
     }
-    updateDiameterSliderVisual(calc.D);
+    buildDiameterScaleTicks();
+    updateDiameterSliderVisual(calc.rawD);
+    const lengthWarning = document.getElementById('rollLengthLimitWarning');
+    if (lengthWarning) {
+        lengthWarning.textContent = lengthLimitWarning;
+        lengthWarning.hidden = !lengthLimitWarning;
+    }
 
     document.getElementById('lblCoreOuterDiam').textContent = `${calc.d_core} мм`;
     const singleCoreEl = document.getElementById('lblSingleCoreWeight');
@@ -1058,17 +1106,20 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     const limitsText = document.getElementById('palletLimitsStatusText');
     const limitsHint = document.getElementById('palletLimitsMaxTiersHint');
 
-    if (isHeightOver || isWeightOver) {
+    if (isHeightOver || isWeightOver || maxAllowedTiers === 0) {
         limitsBox.className = 'text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-300 flex items-center justify-between';
         const reasons = [];
         if (isHeightOver) reasons.push(`Высота ${calc.totalHeightMm} > ${state.maxHeightLimitMm} мм`);
         if (isWeightOver) reasons.push(`Вес ${Math.round(calc.totalPalletGrossWeight)} > ${state.maxWeightLimitKg} кг`);
-        limitsText.textContent = `⚠ Превышение: ${reasons.join(', ')}`;
+        limitsText.textContent = [
+            reasons.length ? `⚠ Превышение: ${reasons.join(', ')}` : '',
+            maxAllowedTiers === 0 ? NO_VALID_TIERS : ''
+        ].filter(Boolean).join(' ');
     } else {
         limitsBox.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-between';
         limitsText.textContent = `✓ Высота (${calc.totalHeightMm} мм) и вес (${Math.round(calc.totalPalletGrossWeight)} кг) в норме`;
     }
-    limitsHint.textContent = `Макс: ${maxAllowedTiers} яр.`;
+    limitsHint.textContent = maxAllowedTiers > 0 ? `Макс: ${maxAllowedTiers} яр.` : 'Макс: —';
 
     document.getElementById('detTotalArea').textContent = `${calc.totalPalletArea.toFixed(1)} м²`;
     document.getElementById('detTotalLength').textContent = `${Math.round(calc.totalPalletLength).toLocaleString('ru-RU')} пог. м`;
@@ -1086,7 +1137,7 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
         document.getElementById('badgeActiveSchemeName').textContent = `Горизонтальная укладка (${calc.rollsPerTier} шт в нижнем ярусе)`;
     }
 
-    updateBatchCalculationUI(calc);
+    updateBatchCalculationUI(calc, maxAllowedTiers);
     drawTopViewCanvas(calc);
     drawSideViewCanvas(calc);
     renderSchemeCards();
@@ -1096,32 +1147,38 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
 /***********************************************************************
  * 6. ОБРАБОТЧИКИ СОБЫТИЙ И ПЕРЕКЛЮЧАТЕЛИ
  ***********************************************************************/
-function setLengthAndRecalcDiam(lengthMetersVal, skipLengthInputSync = false, skipWeightInputSync = false) {
+function setLengthAndRecalcDiam(lengthMetersVal, skipLengthInputSync = false, skipWeightInputSync = false, deferLimitAdjustment = false) {
     let L = Number(lengthMetersVal);
     if (!(L > 0)) L = 0;
     const d_core = state.coreInnerDiam + 2 * (state.coreWall > 0 ? state.coreWall : 0);
     const effective_h_um = positiveOr(state.thicknessMicrons, 0) * Math.max(1, state.windingLayers);
-    const minD = Math.round((d_core + 1) * 10) / 10;
-    let preciseD = Math.max(minD, state.rollDiam || minD);
+    const minD = minRollDiameter();
+    let preciseD = clampRollDiameter(state.rollDiam || minD);
     let capped = false;
+    let warning = '';
     if (L > 0 && effective_h_um > 0) {
         const newD = Math.sqrt((4 * effective_h_um * L) / Math.PI + d_core * d_core);
+        if (deferLimitAdjustment && (newD < minD || newD > MAX_ROLL_DIAMETER)) return;
         const roundedD = Math.round(newD * 10) / 10;
-        const hitsLimit = roundedD > 1200 || roundedD < minD;
-        if (hitsLimit && roundedD < minD && skipLengthInputSync) return;
-        preciseD = Math.min(1200, Math.max(minD, roundedD));
-        capped = Math.abs(preciseD - roundedD) > 0.001;
-        if (capped) L = filmLengthMeters(preciseD, d_core, effective_h_um);
+        preciseD = clampRollDiameter(roundedD);
+        capped = newD < minD || newD > MAX_ROLL_DIAMETER;
+        if (capped) {
+            preciseD = clampRollDiameter(newD);
+            L = filmLengthMeters(preciseD, d_core, effective_h_um);
+            const boundary = newD < minD ? 'минимальном' : 'максимальном';
+            warning = `Заданный метраж невозможно сохранить. При ${boundary} диаметре ${preciseD} мм метраж составляет ${formatRollMeters(L)} пог. м.`;
+        }
     }
     state.exactLockedLength = L > 0 ? L : null;
+    lengthLimitWarning = warning;
     state.rollLength = L;
     state.rollDiam = preciseD;
     document.getElementById('inputRollDiam').value = preciseD;
-    document.getElementById('sliderRollDiam').value = Math.min(DIAM_SLIDER_MAX, Math.max(DIAM_SLIDER_MIN, Math.round(preciseD)));
     const lenEl = document.getElementById('inputRollLength');
     if (lenEl && (!skipLengthInputSync || capped)) {
         lenEl.value = Math.round(L * 1000) / 1000;
     }
+    if (capped) document.getElementById('inputTargetNetWeight').value = calculateAll().netWeightKg.toFixed(2);
     updateUI(skipLengthInputSync && !capped, skipWeightInputSync && !capped);
 }
 
@@ -1137,14 +1194,18 @@ function setNetWeightAndRecalc(targetNetKg) {
 }
 
 function setPrintStep(stepVal) {
-    state.printStepMm = Math.max(0, parseFloat(stepVal) || 0);
+    const step = parseUserNumber(stepVal);
+    if (!Number.isFinite(step)) return;
+    state.printStepMm = Math.max(0, step);
     const el = document.getElementById('inputPrintStepMm');
     if (el) el.value = state.printStepMm;
     updateUI();
 }
 
 function selectPrintStreams(streamsCount) {
-    state.printStreams = Math.max(1, Math.min(12, parseInt(streamsCount, 10) || 1));
+    const streams = parseUserNumber(streamsCount);
+    if (!Number.isSafeInteger(streams)) return;
+    state.printStreams = Math.max(1, Math.min(12, streams));
     for (let n = 1; n <= 12; n++) {
         const btn = document.getElementById('btnStreams_' + n);
         if (!btn) continue;
@@ -1211,10 +1272,8 @@ function setRollGap(gapVal) {
 }
 
 function setQuickDiam(val) {
-    state.exactLockedLength = null;
-    state.rollDiam = val;
-    document.getElementById('inputRollDiam').value = val;
-    document.getElementById('sliderRollDiam').value = Math.min(DIAM_SLIDER_MAX, Math.max(DIAM_SLIDER_MIN, val));
+    acceptRollDiameter(val);
+    document.getElementById('inputRollDiam').value = state.rollDiam;
     updateUI();
 }
 
@@ -1225,7 +1284,7 @@ function setThickness(val) {
         const targetLen = state.exactLockedLength || state.rollLength;
         setLengthAndRecalcDiam(targetLen, true);
     } else {
-        state.exactLockedLength = null;
+        acceptRollDiameter(state.rollDiam);
         updateUI();
     }
 }
@@ -1260,7 +1319,7 @@ function selectCore(innerMm) {
         const targetLen = state.exactLockedLength || state.rollLength;
         setLengthAndRecalcDiam(targetLen, true);
     } else {
-        state.exactLockedLength = null;
+        acceptRollDiameter(state.rollDiam);
         updateUI();
     }
 }
@@ -1373,7 +1432,7 @@ function updateModalSnapSettings() {
 function clampAllModalRollsInside() {
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const r = maxD / 2;
     modalPointsMm = modalPointsMm.map(p => ({
         x: Math.max(r, Math.min(pDim.w - r, p.x)),
@@ -1427,7 +1486,7 @@ function handleModalPatternChange() {
 function generateModalPointsFromFormula() {
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const r = maxD / 2;
     const pattern = document.getElementById('modalPatternType').value;
 
@@ -1465,8 +1524,8 @@ function generateModalPointsFromFormula() {
     }
 
     const rawStr = document.getElementById('modalRowsInput').value;
-    const rowCounts = rawStr.split(/[,;\s]+/).map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n > 0 && n <= 20);
-    if (!rowCounts.length) return;
+    const rowCounts = rawStr.trim().split(/[,;\s]+/).map(token => /^\d+$/.test(token) ? Number(token) : NaN);
+    if (rowCounts.some(n => !Number.isSafeInteger(n) || n < 1 || n > 20)) return;
 
     const s3 = Math.sqrt(3) / 2;
     const pts = [];
@@ -1507,7 +1566,7 @@ function centerModalRolls() {
     }
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     modalPointsMm.forEach(p => {
@@ -1528,7 +1587,7 @@ function snapAllModalRollsToEdges() {
     if (!modalPointsMm.length) return;
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const r = maxD / 2;
 
     if (modalPointsMm.length === 1) {
@@ -1560,7 +1619,7 @@ function resolveModalCollisions() {
     if (modalPointsMm.length < 2) return;
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const r = maxD / 2;
 
     for (let iter = 0; iter < 80; iter++) {
@@ -1602,7 +1661,7 @@ function resolveModalCollisions() {
 function addRollToModalCanvas() {
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const r = maxD / 2;
 
     const candidateSpots = [
@@ -1658,8 +1717,8 @@ function syncSelectedRollInputs() {
 
 function updateSelectedRollFromInputs() {
     if (selectedModalPointIdx < 0 || selectedModalPointIdx >= modalPointsMm.length) return;
-    const vx = parseFloat(document.getElementById('inputSelectedRollX').value);
-    const vy = parseFloat(document.getElementById('inputSelectedRollY').value);
+    const vx = parseUserNumber(document.getElementById('inputSelectedRollX').value);
+    const vy = parseUserNumber(document.getElementById('inputSelectedRollY').value);
     if (!isNaN(vx)) modalPointsMm[selectedModalPointIdx].x = vx;
     if (!isNaN(vy)) modalPointsMm[selectedModalPointIdx].y = vy;
     drawModalEditorCanvas();
@@ -1683,7 +1742,7 @@ function updateModalPreview() {
 function applyModalSnapping(rawX, rawY, movingIdx) {
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const r = maxD / 2;
     const snapThresholdMm = 26;
 
@@ -1765,7 +1824,7 @@ function drawModalEditorCanvas() {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const rMm = maxD / 2;
     const rPx = rMm * scale;
 
@@ -1948,7 +2007,7 @@ function saveCustomScheme() {
         return;
     }
 
-    const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+    const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
     const pattern = document.getElementById('modalPatternType').value;
@@ -1974,10 +2033,8 @@ function saveCustomScheme() {
     saveCustomSchemesToStorage();
 
     state.palletType = palletKey;
-    state.exactLockedLength = null;
-    state.rollDiam = maxD;
-    document.getElementById('inputRollDiam').value = maxD;
-    document.getElementById('sliderRollDiam').value = Math.min(DIAM_SLIDER_MAX, Math.max(DIAM_SLIDER_MIN, maxD));
+    acceptRollDiameter(maxD);
+    document.getElementById('inputRollDiam').value = state.rollDiam;
     selectPallet(palletKey);
 
     manualSelectScheme(newScheme.id);
@@ -1995,14 +2052,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const inputRollDiam = document.getElementById('inputRollDiam');
     const sliderRollDiam = document.getElementById('sliderRollDiam');
-
-    function parseUserNumber(raw) {
-        if (raw == null) return NaN;
-        const s = String(raw).trim().replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
-        if (s === '' || s === '-' || s === '+' || s === '.' || s === '-.' || s === '+.') return NaN;
-        const n = Number(s);
-        return Number.isFinite(n) ? n : NaN;
-    }
 
     function numberStillTyping(raw) {
         const s = String(raw).trim().replace(',', '.');
@@ -2048,7 +2097,10 @@ window.addEventListener('DOMContentLoaded', () => {
         bindDecimalComma(el);
         const minOf = () => (typeof opts.min === 'function' ? opts.min() : opts.min);
         const maxOf = () => (opts.max == null ? null : (typeof opts.max === 'function' ? opts.max() : opts.max));
-        const read = () => (opts.integer ? parseInt(el.value, 10) : parseUserNumber(el.value));
+        const read = () => {
+            const value = parseUserNumber(el.value);
+            return opts.integer && !Number.isSafeInteger(value) ? NaN : value;
+        };
         const inRange = (v) => {
             if (!Number.isFinite(v)) return false;
             if (v < minOf()) return false;
@@ -2095,42 +2147,36 @@ window.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('change', () => handle('change'));
     }
 
-    function coreOuterMinDiam() {
-        const wall = state.coreWall > 0 ? state.coreWall : 0;
-        return state.coreInnerDiam + 2 * wall + 1;
-    }
-
-    function applyThicknessLike(assign) {
+    function applyThicknessLike(key) {
         return (v) => {
-            assign(v);
+            if (state[key] === v) return;
+            state[key] = v;
             if (state.lockMode === 'length') {
                 const targetLen = state.exactLockedLength || state.rollLength;
                 setLengthAndRecalcDiam(targetLen, true);
             } else {
-                state.exactLockedLength = null;
+                acceptRollDiameter(state.rollDiam);
                 updateUI();
             }
         };
     }
 
     bindCheckedNumber(inputRollDiam, {
-        min: coreOuterMinDiam,
-        max: 1200,
+        min: minRollDiameter,
+        max: MAX_ROLL_DIAMETER,
         capHigh: true,
         display: () => state.rollDiam,
         onValid: (v) => {
-            state.exactLockedLength = null;
-            state.rollDiam = v;
-            sliderRollDiam.value = Math.min(DIAM_SLIDER_MAX, Math.max(DIAM_SLIDER_MIN, Math.round(v)));
+            acceptRollDiameter(v);
             updateUI();
         }
     });
 
     sliderRollDiam.addEventListener('input', (e) => {
-        const v = parseFloat(e.target.value);
-        state.exactLockedLength = null;
-        state.rollDiam = v;
-        inputRollDiam.value = v;
+        const v = parseUserNumber(e.target.value);
+        if (!Number.isFinite(v)) return;
+        acceptRollDiameter(v);
+        inputRollDiam.value = state.rollDiam;
         updateUI();
     });
 
@@ -2140,7 +2186,7 @@ window.addEventListener('DOMContentLoaded', () => {
         max: 100000,
         capHigh: true,
         display: () => Math.round((state.exactLockedLength || state.rollLength || 0) * 1000) / 1000,
-        onValid: (v, kind) => setLengthAndRecalcDiam(v, kind === 'input', false)
+        onValid: (v, kind) => setLengthAndRecalcDiam(v, kind === 'input', false, kind === 'input')
     });
 
     const inputTargetNetWeight = document.getElementById('inputTargetNetWeight');
@@ -2171,7 +2217,7 @@ window.addEventListener('DOMContentLoaded', () => {
         allowZero: true,
         capHigh: true,
         display: () => state.coreWall,
-        onValid: applyThicknessLike((v) => { state.coreWall = v; })
+        onValid: applyThicknessLike('coreWall')
     });
 
     bindCheckedNumber(document.getElementById('inputCoreDensity'), {
@@ -2190,7 +2236,7 @@ window.addEventListener('DOMContentLoaded', () => {
         max: 2000,
         capHigh: true,
         display: () => state.thicknessMicrons,
-        onValid: applyThicknessLike((v) => { state.thicknessMicrons = v; })
+        onValid: applyThicknessLike('thicknessMicrons')
     });
 
     bindCheckedNumber(document.getElementById('inputRollGap'), {
@@ -2428,6 +2474,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btnResetDefaults').addEventListener('click', () => {
+        lengthLimitWarning = '';
         state.rollDiam = 235;
         state.rollLength = 734.15;
         state.exactLockedLength = null;
@@ -2502,7 +2549,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     modalCanvas.addEventListener('mousedown', (e) => {
         const pos = getMousePosOnModalPallet(e);
-        const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+        const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
         let hitIdx = -1;
         for (let i = modalPointsMm.length - 1; i >= 0; i--) {
             if (Math.hypot(modalPointsMm[i].x - pos.mmX, modalPointsMm[i].y - pos.mmY) <= maxD / 2) {
@@ -2551,7 +2598,7 @@ window.addEventListener('DOMContentLoaded', () => {
     modalCanvas.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 1) return;
         const pos = getMousePosOnModalPallet(e);
-        const maxD = Math.max(80, parseFloat(document.getElementById('modalMaxDiam').value) || 250);
+        const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
         let hitIdx = -1;
         for (let i = modalPointsMm.length - 1; i >= 0; i--) {
             if (Math.hypot(modalPointsMm[i].x - pos.mmX, modalPointsMm[i].y - pos.mmY) <= maxD / 2) {

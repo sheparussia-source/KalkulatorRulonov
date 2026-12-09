@@ -72,25 +72,28 @@ function persistPackPrices() {
     }
 }
 
-function computeBatch(calc) {
+const NO_VALID_TIERS = 'Нет допустимых ярусов при текущих ограничениях.';
+
+function computeBatch(calc, maxAllowedTiers = computeMaxAllowedTiers(calc)) {
     const totalRollsNeeded = rollsForBatch(calc);
-    const rollsPerPallet = Math.max(1, calc.totalRollsOnPallet);
-    const totalPallets = totalRollsNeeded > 0 ? Math.ceil(totalRollsNeeded / rollsPerPallet) : 0;
-    const fullPallets = totalRollsNeeded > 0 ? Math.floor(totalRollsNeeded / rollsPerPallet) : 0;
-    const remainderRolls = totalRollsNeeded % rollsPerPallet;
+    const canPack = maxAllowedTiers > 0 && calc.totalRollsOnPallet > 0;
+    const rollsPerPallet = canPack ? calc.totalRollsOnPallet : 0;
+    const totalPallets = canPack ? Math.ceil(totalRollsNeeded / rollsPerPallet) : 0;
+    const fullPallets = canPack ? Math.floor(totalRollsNeeded / rollsPerPallet) : 0;
+    const remainderRolls = canPack ? totalRollsNeeded % rollsPerPallet : 0;
 
     const actualNetKg = totalRollsNeeded * calc.netWeightKg;
     const actualLengthM = totalRollsNeeded * calc.lengthMeters;
     const actualImpressionsWhole = totalRollsNeeded * calc.impPerRoll.wholeCount;
 
-    let lastPalletRolls = remainderRolls === 0 ? (totalRollsNeeded > 0 ? rollsPerPallet : 0) : remainderRolls;
+    const lastPalletRolls = remainderRolls || (totalPallets > 0 ? rollsPerPallet : 0);
     let lastPalletTiers = 0;
     let lastPalletSheets = 0;
     let lastPalletHeightMm = 0;
 
     if (lastPalletRolls > 0) {
         for (let t = 1; t <= state.tiers; t++) {
-            const st = calculatePalletStructureForTiers(t, calc.D, calc.B, state.rollGap);
+            const st = calculatePalletStructureForTiers(t, calc.rawD, calc.B, state.rollGap);
             if (st.totalRollsOnPallet >= lastPalletRolls || t === state.tiers) {
                 lastPalletTiers = t;
                 lastPalletSheets = st.sheetsPerPallet;
@@ -108,12 +111,13 @@ function computeBatch(calc) {
         ? (fullPallets * calc.sheetsPerPallet + (remainderRolls > 0 ? lastPalletSheets : 0))
         : 0;
     const totalWrapAllPallets = state.useInterlayer ? totalPallets * state.stretchWrapWeightKg : 0;
-    const totalBatchGrossKg = totalRollsNeeded * calc.grossWeightKg
+    const totalBatchGrossKg = (canPack ? totalRollsNeeded * calc.grossWeightKg : 0)
         + totalPallets * state.palletWoodWeight
         + totalSheetsAllPallets * (state.useInterlayer ? state.interlayerWeightKg : 0)
         + totalWrapAllPallets;
 
     return {
+        canPack,
         totalRollsNeeded,
         rollsPerPallet,
         totalPallets,
@@ -173,10 +177,11 @@ function parameterLines(calc) {
 
 function comparisonCounts(batch) {
     return {
+        canPack: batch.canPack,
         rolls: batch.totalRollsNeeded,
         pallets: batch.totalPallets,
         grossKg: Math.round(batch.totalBatchGrossKg || 0),
-        cores: batch.totalRollsNeeded,
+        cores: batch.canPack ? batch.totalRollsNeeded : 0,
         sheets: batch.totalSheetsAllPallets,
         stretch: batch.totalPallets,
         netKg: batch.actualNetKg
@@ -204,6 +209,7 @@ function formatPerKg(perKg) {
 }
 
 function partyLines(counts) {
+    if (counts.canPack === false) return [formatPackCount(counts.rolls) + ' рул.', NO_VALID_TIERS];
     return [
         formatPackCount(counts.rolls) + ' рул.',
         formatPackCount(counts.pallets) + ' палл.',
@@ -212,6 +218,7 @@ function partyLines(counts) {
 }
 
 function packCountLines(counts) {
+    if (counts.canPack === false) return ['—'];
     return [
         formatPackCount(counts.cores) + ' шпуль',
         formatPackCount(counts.sheets) + ' прокладка',
@@ -303,7 +310,8 @@ function renderComparison(calc, batch) {
             + '<td class="align-top py-3 pr-3 text-xs text-slate-600 leading-5">' + linesHtml(row.params) + '</td>'
             + '<td class="align-top py-3 pr-3 text-xs text-slate-700 leading-5">' + linesHtml(partyLines(row.counts)) + '</td>'
             + '<td class="align-top py-3 pr-3 text-xs text-slate-700 leading-5">' + linesHtml(packCountLines(row.counts)) + '</td>'
-            + '<td class="align-top py-3 pr-3"><div class="font-semibold text-slate-900">' + escapeHtml(formatRub(cost.rub)) + '</div><div class="text-xs text-slate-500">' + escapeHtml(formatPerKg(cost.perKg)) + '</div></td>'
+            + '<td class="align-top py-3 pr-3">' + (row.counts.canPack === false ? '—'
+                : '<div class="font-semibold text-slate-900">' + escapeHtml(formatRub(cost.rub)) + '</div><div class="text-xs text-slate-500">' + escapeHtml(formatPerKg(cost.perKg)) + '</div>') + '</td>'
             + '<td class="align-top py-3 text-right">' + badge + '</td>'
             + '</tr>';
     }).join('');
@@ -322,7 +330,8 @@ function comparisonPrintHtml(calc) {
             + '<td>' + linesHtml(row.params) + '</td>'
             + '<td>' + linesHtml(partyLines(row.counts)) + '</td>'
             + '<td>' + linesHtml(packCountLines(row.counts)) + '</td>'
-            + '<td>' + escapeHtml(formatRub(cost.rub)) + '<br>' + escapeHtml(formatPerKg(cost.perKg)) + '</td>'
+            + '<td>' + (row.counts.canPack === false ? '—'
+                : escapeHtml(formatRub(cost.rub)) + '<br>' + escapeHtml(formatPerKg(cost.perKg))) + '</td>'
             + '</tr>';
     }).join('');
     return '<p class="print-price-line">' + escapeHtml(priceLine) + '</p>'
@@ -335,6 +344,7 @@ function saveCurrentCalc() {
     const commentEl = document.getElementById('inputCompareComment');
     const calc = calculateAll();
     const batch = computeBatch(calc);
+    if (!batch.canPack) return;
     const counts = comparisonCounts(batch);
     savedCalcs.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),

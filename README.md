@@ -15,10 +15,12 @@
 - Откройте `index.html` в браузере локально или через любой статический HTTP-сервер.
 - Автоматические регрессионные тесты математической модели (Node.js 20+):
   ```bash
-  node --test tests/formulas.test.cjs
+  node --test tests/formulas.test.cjs tests/regressions.test.cjs
+  node tests/independent-stress.cjs
   ```
 
 ## Документация
 
 - [`FORMULAS.md`](./FORMULAS.md) — фиксация математической модели и контрольных примеров.
 - [`docs/shepax-review/REPORT.md`](./docs/shepax-review/REPORT.md) — отчёт приёмки адаптации SHEPAX, сравнительные скриншоты до/после и результаты проверок.
+- [`docs/shepax-review/CODEX_REVIEW.md`](./docs/shepax-review/CODEX_REVIEW.md) — независимый аудит и повторная проверка согласованных исправлений.
