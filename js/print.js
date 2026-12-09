@@ -33,12 +33,18 @@ function fillPrintCard(calc) {
             ? 'В нижнем ярусе'
             : 'В ярусе';
     }
-    set('printRollsPerLayer', calc.rollsPerTier + ' шт');
-    set('printTiers', String(state.tiers));
-    set('printTotalRolls', calc.totalRollsOnPallet + ' шт');
+    const batch = computeBatch(calc);
+    set('printRollsPerLayer', batch.canPack ? calc.rollsPerTier + ' шт' : '—');
+    set('printTiers', batch.canPack ? String(calc.effectiveTiers) : '—');
+    set('printTotalRolls', batch.canPack ? calc.totalRollsOnPallet + ' шт' : '—');
+    set('printPalletHeight', batch.canPack ? calc.totalHeightMm + ' мм' : '—');
+    const warnings = [...new Set([batch.reason, ...palletGeometryMessages(calc.geometry)].filter(Boolean))];
+    set('printPalletWarnings', warnings.join(' '));
+    const warningsRow = document.getElementById('printPalletWarningsRow');
+    if (warningsRow) warningsRow.hidden = warnings.length === 0;
 
     const printCompare = document.getElementById('printComparison');
-    if (printCompare) printCompare.innerHTML = comparisonPrintHtml(calc);
+    if (printCompare) printCompare.innerHTML = comparisonPrintHtml(calc, batch);
 }
 
 function printCalculationCard() {

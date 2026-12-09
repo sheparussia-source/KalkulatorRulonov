@@ -50,7 +50,15 @@ function loadCalculator(root = path.join(__dirname, '../..')) {
         vm.runInContext(fs.readFileSync(path.join(root, 'js', name + '.js'), 'utf8'), context, { filename: name + '.js' });
     }
     for (const name of ['formulas', 'pallet', 'packing', 'print', 'ui']) load(name);
-    vm.runInContext('this.state = state; this.pallets = PALLET_DIMENSIONS; drawTopViewCanvas = () => {}; drawSideViewCanvas = () => {}; renderSchemeCards = () => {};', context);
+    vm.runInContext(`
+        this.state = state;
+        this.pallets = PALLET_DIMENSIONS;
+        this.drawTop = drawTopViewCanvas;
+        this.drawSide = drawSideViewCanvas;
+        drawTopViewCanvas = () => {};
+        drawSideViewCanvas = () => {};
+        renderSchemeCards = () => {};
+    `, context);
     ready[0]();
     return {
         calc: context, element, state: context.state, ui: window,
@@ -58,6 +66,43 @@ function loadCalculator(root = path.join(__dirname, '../..')) {
             document.readyState = 'complete';
             load('shepax-ui');
             return window.SHEPAX_ROLLS_UI;
+        },
+        captureViews(roll) {
+            const outlines = [];
+            const meshes = [];
+            let dashed = false;
+            const canvas = new Proxy({
+                setLineDash(pattern) { dashed = pattern.length > 0; },
+                strokeRect(...rect) { if (dashed) outlines.push(rect); }
+            }, { get: (target, key) => target[key] || (() => {}) });
+            Object.assign(element('canvasTopView'), {
+                parentElement: { clientWidth: 480, clientHeight: 320 },
+                getContext: () => canvas
+            });
+            class Dummy {}
+            class Mesh {
+                position = { set() {}, copy() {} };
+            }
+            context.THREE = {
+                MeshLambertMaterial: Dummy, LineBasicMaterial: Dummy, BoxGeometry: Dummy,
+                EdgesGeometry: Dummy, Mesh, LineSegments: Mesh
+            };
+            context.captureMesh = (x, y, z, tier) => meshes.push({ x, y, z, tier });
+            vm.runInContext(`
+                threeCtx.initialized = true;
+                threeCtx.camera = { updateProjectionMatrix() {} };
+                threeCtx.renderer = { setSize() {} };
+                threeCtx.palletGroup = { children: [], add() {} };
+                update3DCameraPosition = () => {};
+                render3DScene = () => {};
+                create3DRollMesh = (_, __, ___, ____, tier) => ({
+                    rotation: {},
+                    position: { set: (x, y, z) => captureMesh(x, y, z, tier) }
+                });
+            `, context);
+            context.drawTop(roll);
+            context.drawSide(roll);
+            return { outlines, meshes };
         },
         field(id, value, event = 'change') {
             const node = element(id);

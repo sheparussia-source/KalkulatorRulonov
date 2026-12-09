@@ -470,7 +470,7 @@
                                 </div>
                             </div>
                             <div id="pyramidLimitHint" class="hidden text-[11px] text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
-                                Макс. ярусов для текущей пирамиды: <strong id="lblMaxPyramidTiers" class="mono">3</strong> (определяется числом рулонов в основании)
+                                Макс. ярусов по геометрии пирамиды: <strong id="lblMaxPyramidTiers" class="mono">3</strong>
                             </div>
                         </div>
                     </div>
@@ -506,7 +506,7 @@
                             <label for="inputTiers" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Ярусов по высоте</label>
                             <div class="flex items-center gap-1">
                                 <button type="button" onclick="changeTiers(-1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer">-</button>
-                                <input type="text" inputmode="decimal" id="inputTiers" min="1" max="15" step="1" value="3"
+                                <input type="text" inputmode="numeric" id="inputTiers" min="1" step="1" value="3"
                                     class="mono w-full text-center font-bold text-slate-900 bg-white border border-slate-300 rounded-lg py-1 text-sm">
                                 <button type="button" onclick="changeTiers(1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer">+</button>
                             </div>
@@ -570,7 +570,7 @@
                         </div>
 
                         <div id="interlayerSettingsGrid" class="grid grid-cols-3 gap-2 pt-1">
-                            <div class="bg-white p-2 rounded-lg border border-slate-200">
+                            <div id="sheetThicknessSetting" class="bg-white p-2 rounded-lg border border-slate-200">
                                 <label for="inputSheetThickness" class="block text-[10px] text-slate-500 font-medium">Толщина листа</label>
                                 <div class="flex items-center gap-1 mt-0.5">
                                     <input type="text" inputmode="decimal" id="inputSheetThickness" min="0" max="30" step="1" value="4"
@@ -578,7 +578,7 @@
                                     <span class="text-[10px] text-slate-400">мм</span>
                                 </div>
                             </div>
-                            <div class="bg-white p-2 rounded-lg border border-slate-200">
+                            <div id="sheetWeightSetting" class="bg-white p-2 rounded-lg border border-slate-200">
                                 <label for="inputSheetWeight" class="block text-[10px] text-slate-500 font-medium">Вес 1 прокладки</label>
                                 <div class="flex items-center gap-1 mt-0.5">
                                     <input type="text" inputmode="decimal" id="inputSheetWeight" min="0" max="20" step="0.1" value="0.8"
@@ -1135,6 +1135,8 @@
                 <div class="print-row"><dt id="printRollsPerLayerLabel">В ярусе</dt><dd id="printRollsPerLayer"></dd></div>
                 <div class="print-row"><dt>Ярусов</dt><dd id="printTiers"></dd></div>
                 <div class="print-row"><dt>Всего рулонов</dt><dd id="printTotalRolls"></dd></div>
+                <div class="print-row"><dt>Высота</dt><dd id="printPalletHeight"></dd></div>
+                <div class="print-row" id="printPalletWarningsRow" hidden><dt>Предупреждения</dt><dd id="printPalletWarnings"></dd></div>
             </dl>
         </section>
         <section>

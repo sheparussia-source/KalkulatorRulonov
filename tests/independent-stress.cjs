@@ -23,17 +23,21 @@ const { calc, state } = loadCalculator();
 const initial = { ...state };
 const stats = {
     rollsAndOrders: 0, inversePairs: 0, inverseOutOfRange: 0, tierLimits: 0,
-    blockedBatches: 0, horizontalOversize: 0, verticalLayouts: 0, strictGeometryFlagsWithinTolerance: 0
+    blockedBatches: 0, horizontalOversize: 0, verticalLayouts: 0, pyramidSupportChecks: 0, invalidPyramids: 0
 };
 const palletTypes = Object.keys(calc.pallets);
 
-function palletOracle(rollsInRow, across, direct, pyramid, tier, heightOfRoll, hasSheets) {
-    const activeTiers = pyramid ? Math.min(tier, across) : tier;
+
+function palletOracle(rollsInRow, across, direct, pyramid, tier, heightOfRoll, hasSheets, gap) {
+    const halfPitch = (heightOfRoll + gap) / 2;
+    if (pyramid && gap >= heightOfRoll) return { count: 0, sheets: 0, height: 145 };
+    const rise = pyramid ? Math.sqrt(heightOfRoll * heightOfRoll - halfPitch * halfPitch) : 0;
+    const supportLimit = 2 * rise < heightOfRoll - 1e-10 ? 2 : across;
+    const activeTiers = pyramid ? Math.min(tier, across, supportLimit) : tier;
     const sheets = hasSheets ? (pyramid ? 1 : activeTiers) : 0;
     const count = pyramid ? rollsInRow * activeTiers * (2 * across - activeTiers + 1) / 2 : direct * tier;
-    const rise = pyramid ? heightOfRoll + (activeTiers - 1) * Math.sqrt(0.75) * heightOfRoll
-        : tier * heightOfRoll;
-    return { count, sheets, height: Math.round(145 + rise + sheets * state.interlayerThickMm) };
+    const stackedHeight = pyramid ? heightOfRoll + (activeTiers - 1) * rise : tier * heightOfRoll;
+    return { count, sheets, height: Math.round(145 + stackedHeight + sheets * state.interlayerThickMm) };
 }
 
 for (let i = 0; i < 20000; i++) {
@@ -74,22 +78,20 @@ for (let i = 0; i < 20000; i++) {
     const axial = slots(alongLength ? pallet.w : pallet.h, b, state.rollGap);
     const across = slots(alongLength ? pallet.h : pallet.w, d, state.rollGap);
     if (horizontal && (!axial || !across)) stats.horizontalOversize++;
-    // R-01 remains pending. Model its current floor of one position separately from strict fit.
+    // The owner permits conditional capacity when the base row overhangs.
     const bottom = horizontal ? Math.max(1, axial) * Math.max(1, across)
         : state.schemes.find(s => s.id === state.activeSchemeId).points.length;
     const pyramid = horizontal && state.horizStackType === 'pyramid';
     const structure = t => palletOracle(Math.max(1, axial), Math.max(1, across), bottom, pyramid, t,
-        horizontal ? d : b, state.useInterlayer);
+        horizontal ? d : b, state.useInterlayer, state.rollGap);
     const full = structure(state.tiers);
     assert.equal(actual.totalRollsOnPallet, full.count, 'capacity ' + i);
     assert.equal(actual.totalHeightMm, full.height, 'height ' + i);
     assert.equal(actual.sheetsPerPallet, full.sheets, 'sheets ' + i);
 
-    const wrap = state.useInterlayer ? state.stretchWrapWeightKg : 0;
-    const one = structure(1);
-    const possible = one.height <= state.maxHeightLimitMm
-        && one.count * (net + coreMass) + pallet.defaultWeight + one.sheets * state.interlayerWeightKg + wrap
-            <= state.maxWeightLimitKg;
+    const wrap = state.stretchWrapWeightKg;
+    const fullGross = full.count * (net + coreMass) + pallet.defaultWeight + full.sheets * state.interlayerWeightKg + wrap;
+    const possible = full.count > 0 && full.height <= state.maxHeightLimitMm && fullGross <= state.maxWeightLimitKg;
     const perUnit = { kg: net, m: length, sqm: area, rolls: 1, impr: impressions }[state.batchOrderUnit];
     const rolls = perUnit > 0 ? Math.ceil(state.batchOrderValue / perUnit) : 0;
     const batch = calc.computeBatch(actual);
@@ -163,11 +165,12 @@ for (let i = 0; i < 2000; i++) {
     });
     const actual = calc.calculateAll();
     let allowed = 0;
-    for (let t = 1; t <= 15; t++) {
+    for (let t = 1; t <= state.maxHeightLimitMm; t++) {
         const height = 145 + t * (state.rollWidth + (state.useInterlayer ? state.interlayerThickMm : 0));
         const mass = state.palletWoodWeight + t * actual.grossWeightKg
-            + (state.useInterlayer ? t * state.interlayerWeightKg + state.stretchWrapWeightKg : 0);
-        if (height <= state.maxHeightLimitMm && mass <= state.maxWeightLimitKg) allowed = t;
+            + (state.useInterlayer ? t * state.interlayerWeightKg : 0) + state.stretchWrapWeightKg;
+        if (height > state.maxHeightLimitMm || mass > state.maxWeightLimitKg) break;
+        allowed = t;
     }
     assert.equal(calc.computeMaxAllowedTiers(actual), allowed, 'tier limit ' + i);
     stats.tierLimits++;
@@ -182,11 +185,55 @@ for (const shape of state.schemes) for (const pallet of Object.values(calc.palle
         for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
             minimum = Math.min(minimum, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y));
         }
-        if (calc.doesSchemeFitPallet(shape, pallet.w, pallet.h, d, gap)) {
-            assert.ok(overhang <= 2.5 + 1e-8 && minimum >= d + gap - 2 - 1e-8, 'scheme tolerance ' + shape.id);
-            if (overhang > 1e-8 || minimum < d - 1e-8) stats.strictGeometryFlagsWithinTolerance++;
-        }
+        assert.equal(calc.doesSchemeFitPallet(shape, pallet.w, pallet.h, d, gap),
+            overhang <= 1e-8 && minimum >= d - 1e-8, 'physical fit ' + shape.id);
+        assert.equal(calc.inspectVerticalLayout(shape, pallet, d, gap).collisions.length > 0,
+            minimum < d - 1e-8, 'physical collision ' + shape.id);
         stats.verticalLayouts++;
     }
+}
+
+Object.assign(state, initial, { orientation: 'horizontal', horizStackType: 'pyramid' });
+for (let i = 0; i < 2000; i++) {
+    const diameter = integer(100, 300);
+    const gap = integer(0, 330);
+    Object.assign(state, {
+        rollDiam: diameter, rollGap: gap, rollWidth: integer(350, 600),
+        horizAxis: integer(0, 1) ? 'along_length' : 'along_width', tiers: 6
+    });
+    const roll = calc.calculateAll();
+    const geometry = roll.geometry;
+    if (gap >= diameter) {
+        assert.equal(roll.totalRollsOnPallet, 0);
+        assert.equal(calc.computeBatch(roll).canPack, false);
+        stats.invalidPyramids++;
+        continue;
+    }
+    const allowed = 2 * Math.sqrt(diameter ** 2 - ((diameter + gap) / 2) ** 2) < diameter - 1e-10
+        ? Math.min(2, geometry.across) : geometry.across;
+    assert.equal(roll.maxPyramidTiers, allowed);
+    // Inspect the highest admissible stack and a partial last row in each axial group.
+    for (let a = 0; a < geometry.axial; a++) {
+        const points = [];
+        for (let t = 0; t < allowed; t++) {
+            for (let index = 0; index < geometry.across - t; index++) {
+                const p = calc.horizontalTierCenter(geometry, t, index, a);
+                if (t > 0) for (const supportIndex of [index, index + 1]) {
+                    const support = points.find(q => q.t === t - 1 && q.index === supportIndex);
+                    assert.ok(support, 'missing support');
+                    near(Math.hypot(p.x - support.x, p.y - support.y, p.z - support.z), diameter, 'support contact');
+                }
+                for (const q of points) {
+                    assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= diameter - 1e-8, 'pyramid collision');
+                }
+                points.push({ ...p, t, index });
+            }
+        }
+        // Removing the final roll from the top row leaves every support in place.
+        points.pop();
+        assert.ok(points.every(p => p.t === 0 || [p.index, p.index + 1].every(index =>
+            points.some(q => q.t === p.t - 1 && q.index === index))), 'partial row support');
+    }
+    stats.pyramidSupportChecks++;
 }
 console.log(JSON.stringify({ seed, ...stats, failures: 0 }, null, 2));

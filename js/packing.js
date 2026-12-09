@@ -76,7 +76,9 @@ const NO_VALID_TIERS = 'Нет допустимых ярусов при теку
 
 function computeBatch(calc, maxAllowedTiers = computeMaxAllowedTiers(calc)) {
     const totalRollsNeeded = rollsForBatch(calc);
-    const canPack = maxAllowedTiers > 0 && calc.totalRollsOnPallet > 0;
+    const canPack = maxAllowedTiers > 0 && calc.effectiveTiers <= maxAllowedTiers && calc.totalRollsOnPallet > 0;
+    const reason = canPack ? '' : calc.geometry.error || (maxAllowedTiers === 0 ? NO_VALID_TIERS
+        : `Выбранное число ярусов превышает допустимое (${maxAllowedTiers}).`);
     const rollsPerPallet = canPack ? calc.totalRollsOnPallet : 0;
     const totalPallets = canPack ? Math.ceil(totalRollsNeeded / rollsPerPallet) : 0;
     const fullPallets = canPack ? Math.floor(totalRollsNeeded / rollsPerPallet) : 0;
@@ -92,32 +94,34 @@ function computeBatch(calc, maxAllowedTiers = computeMaxAllowedTiers(calc)) {
     let lastPalletHeightMm = 0;
 
     if (lastPalletRolls > 0) {
-        for (let t = 1; t <= state.tiers; t++) {
-            const st = calculatePalletStructureForTiers(t, calc.rawD, calc.B, state.rollGap);
-            if (st.totalRollsOnPallet >= lastPalletRolls || t === state.tiers) {
-                lastPalletTiers = t;
-                lastPalletSheets = st.sheetsPerPallet;
-                lastPalletHeightMm = st.totalHeightMm;
-                break;
-            }
+        let low = 1;
+        let high = calc.effectiveTiers;
+        const structure = t => calculatePalletStructureForTiers(t, calc.rawD, calc.B, state.rollGap, calc.geometry);
+        while (low < high) {
+            const middle = Math.floor((low + high) / 2);
+            if (structure(middle).totalRollsOnPallet >= lastPalletRolls) high = middle;
+            else low = middle + 1;
         }
+        const st = structure(low);
+        lastPalletTiers = low;
+        lastPalletSheets = st.sheetsPerPallet;
+        lastPalletHeightMm = st.totalHeightMm;
     }
 
-    const lastPalletGrossKg = lastPalletRolls > 0
-        ? (lastPalletRolls * calc.grossWeightKg + state.palletWoodWeight + (state.useInterlayer ? lastPalletSheets * state.interlayerWeightKg + state.stretchWrapWeightKg : 0))
-        : 0;
+    const lastPalletGrossKg = palletGrossKg(lastPalletRolls, calc.grossWeightKg, lastPalletSheets);
 
     const totalSheetsAllPallets = state.useInterlayer
         ? (fullPallets * calc.sheetsPerPallet + (remainderRolls > 0 ? lastPalletSheets : 0))
         : 0;
-    const totalWrapAllPallets = state.useInterlayer ? totalPallets * state.stretchWrapWeightKg : 0;
+    const totalWrapAllPallets = totalPallets * state.stretchWrapWeightKg;
     const totalBatchGrossKg = (canPack ? totalRollsNeeded * calc.grossWeightKg : 0)
         + totalPallets * state.palletWoodWeight
-        + totalSheetsAllPallets * (state.useInterlayer ? state.interlayerWeightKg : 0)
+        + totalSheetsAllPallets * state.interlayerWeightKg
         + totalWrapAllPallets;
 
     return {
         canPack,
+        reason,
         totalRollsNeeded,
         rollsPerPallet,
         totalPallets,
@@ -169,15 +173,17 @@ function parameterLines(calc) {
     const schemeLine = (state.orientation === 'vertical' && scheme) ? scheme.title : 'Горизонтальная укладка';
     return [
         'Ø ' + formatMeasure(calc.D) + ' мм · ' + formatMeasure(state.rollWidth) + ' мм · ' + formatMeasure(state.thicknessMicrons) + ' мкм',
-        size + ' · ' + orient + ' · ' + state.tiers + ' яр. · ' + packNote,
+        size + ' · ' + orient + ' · ' + calc.effectiveTiers + ' яр. · ' + packNote,
         schemeLine,
-        orderLabel() + ' · выс. ' + Math.round(calc.totalHeightMm).toLocaleString('ru-RU') + ' мм'
+        orderLabel() + ' · выс. ' + Math.round(calc.totalHeightMm).toLocaleString('ru-RU') + ' мм',
+        ...palletGeometryMessages(calc.geometry)
     ];
 }
 
 function comparisonCounts(batch) {
     return {
         canPack: batch.canPack,
+        reason: batch.reason,
         rolls: batch.totalRollsNeeded,
         pallets: batch.totalPallets,
         grossKg: Math.round(batch.totalBatchGrossKg || 0),
@@ -209,7 +215,7 @@ function formatPerKg(perKg) {
 }
 
 function partyLines(counts) {
-    if (counts.canPack === false) return [formatPackCount(counts.rolls) + ' рул.', NO_VALID_TIERS];
+    if (counts.canPack === false) return [formatPackCount(counts.rolls) + ' рул.', counts.reason];
     return [
         formatPackCount(counts.rolls) + ' рул.',
         formatPackCount(counts.pallets) + ' палл.',
@@ -317,8 +323,7 @@ function renderComparison(calc, batch) {
     }).join('');
 }
 
-function comparisonPrintHtml(calc) {
-    const batch = computeBatch(calc);
+function comparisonPrintHtml(calc, batch = computeBatch(calc)) {
     const prices = state.packPrices || { pallet: 120, sheet: 3, stretch: 10, core: 1.1 };
     const priceLine = 'Поддон ' + formatMeasure(prices.pallet) + ' ₽/шт · прокладка ' + formatMeasure(prices.sheet)
         + ' ₽/лист · стрейч и уголки ' + formatMeasure(prices.stretch) + ' ₽/палл. · шпуля ' + formatMeasure(prices.core) + ' ₽/шт';

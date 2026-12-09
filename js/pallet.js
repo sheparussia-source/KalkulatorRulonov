@@ -228,6 +228,9 @@ function getActualRollPositionsMm(scheme, palletW, palletH, currentDiam, gapMm =
 }
 
 function calculateHorizontalLayout(palletW, palletH, rollDiam, rollWidth, axisMode, gapMm = 0) {
+    if (![palletW, palletH, rollDiam, rollWidth].every(n => Number.isFinite(n) && n > 0) || !Number.isFinite(gapMm)) {
+        return { cols: 0, rows: 0, rects: [], rollsPerBottomTier: 0, rollsAlongDiamSide: 0 };
+    }
     const dimX = (axisMode === 'along_length') ? rollWidth : rollDiam;
     const dimY = (axisMode === 'along_length') ? rollDiam : rollWidth;
     const g = Math.max(0, gapMm);
@@ -260,109 +263,150 @@ function calculateHorizontalLayout(palletW, palletH, rollDiam, rollWidth, axisMo
     };
 }
 
-function calculatePalletStructureForTiers(tiersCount, D, B, gap) {
-    const palletDim = PALLET_DIMENSIONS[state.palletType];
-    const palletWoodH = 145;
-    let rollsPerTier = 0;
-    let totalRollsOnPallet = 0;
-    let sheetsPerPallet = 0;
-    let totalHeightMm = palletWoodH;
-    let maxPyramidTiers = 15;
+const PALLET_HEIGHT_MM = 145;
 
-    if (state.orientation === 'vertical') {
-        const scheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
-        rollsPerTier = scheme ? scheme.points.length : 0;
-        totalRollsOnPallet = rollsPerTier * tiersCount;
-        sheetsPerPallet = state.useInterlayer ? tiersCount : 0;
-        const sheetsHeightAddMm = sheetsPerPallet * (state.useInterlayer ? state.interlayerThickMm : 0);
-        totalHeightMm = palletWoodH + tiersCount * B + sheetsHeightAddMm;
-    } else {
-        const horiz = calculateHorizontalLayout(palletDim.w, palletDim.h, D, B, state.horizAxis, gap);
-        rollsPerTier = horiz.rollsPerBottomTier;
+function palletFootprint(pallet, shapes) {
+    const overhang = { left: 0, right: 0, front: 0, back: 0 };
+    for (const { x, y, w, h } of shapes) {
+        overhang.left = Math.max(overhang.left, w / 2 - x);
+        overhang.right = Math.max(overhang.right, x + w / 2 - pallet.w);
+        overhang.front = Math.max(overhang.front, h / 2 - y);
+        overhang.back = Math.max(overhang.back, y + h / 2 - pallet.h);
+    }
+    const roundoff = 32 * Number.EPSILON * Math.max(pallet.w, pallet.h);
+    for (const side of Object.keys(overhang)) if (overhang[side] <= roundoff) overhang[side] = 0;
+    return overhang;
+}
 
-        if (state.horizStackType === 'straight') {
-            totalRollsOnPallet = rollsPerTier * tiersCount;
-            sheetsPerPallet = state.useInterlayer ? tiersCount : 0;
-            const sheetsHeightAddMm = sheetsPerPallet * (state.useInterlayer ? state.interlayerThickMm : 0);
-            totalHeightMm = palletWoodH + tiersCount * D + sheetsHeightAddMm;
-        } else {
-            const baseCount = horiz.rollsAlongDiamSide;
-            maxPyramidTiers = Math.max(1, baseCount);
-            const effectiveTiers = Math.min(tiersCount, maxPyramidTiers);
-            const axialRows = (state.horizAxis === 'along_length') ? horiz.cols : horiz.rows;
-            let sumRolls = 0;
-            for (let t = 0; t < effectiveTiers; t++) {
-                const countAlongD = Math.max(0, baseCount - t);
-                sumRolls += countAlongD * axialRows;
-            }
-            totalRollsOnPallet = sumRolls;
-            sheetsPerPallet = (state.useInterlayer && effectiveTiers > 0) ? 1 : 0;
-            const baseSheetH = sheetsPerPallet * (state.useInterlayer ? state.interlayerThickMm : 0);
-            totalHeightMm = palletWoodH + baseSheetH + (effectiveTiers > 0 ? D + (effectiveTiers - 1) * D * (Math.sqrt(3) / 2) : 0);
+// Ignore only binary floating-point noise around exact tangency.
+function belowContact(distance, diameter) {
+    return distance < diameter - 32 * Number.EPSILON * Math.max(1, diameter, distance);
+}
+
+function inspectVerticalLayout(scheme, pallet, diameter, gap) {
+    const points = getActualRollPositionsMm(scheme, pallet.w, pallet.h, diameter, gap);
+    const collisions = [];
+    let maxOverlap = 0;
+    for (let i = 0; i < points.length; i++) {
+        for (let j = i + 1; j < points.length; j++) {
+            const distance = Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y);
+            if (!belowContact(distance, diameter)) continue;
+            collisions.push({ i, j });
+            maxOverlap = Math.max(maxOverlap, diameter - distance);
         }
     }
+    const overhang = palletFootprint(pallet, points.map(p => ({ ...p, w: diameter, h: diameter })));
+    return { points, collisions, maxOverlap, overhang };
+}
 
+function getPalletGeometry(D, B, gap) {
+    const pallet = PALLET_DIMENSIONS[state.palletType];
+    const sheetHeight = state.useInterlayer ? state.interlayerThickMm : 0;
+    const validDimensions = Number.isFinite(D) && Number.isFinite(B) && Number.isFinite(gap) && D > 0 && B > 0;
+    if (!validDimensions) return { error: 'Укажите положительные размеры рулона.', capacity: 0 };
+    if (state.orientation === 'vertical') {
+        const scheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
+        const geometry = inspectVerticalLayout(scheme, pallet, D, gap);
+        const error = !geometry.points.length ? 'Схема укладки пуста.'
+            : geometry.points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y)) ? 'Координаты схемы недопустимы.'
+            : geometry.collisions.length ? 'Рулоны пересекаются. Схема пригодна только как черновик.' : '';
+        return { ...geometry, error, capacity: geometry.points.length, rollHeight: B, sheetHeight, rise: B + sheetHeight };
+    }
+
+    const layout = calculateHorizontalLayout(pallet.w, pallet.h, D, B, state.horizAxis, gap);
+    const pyramid = state.horizStackType === 'pyramid';
+    const pitch = D + Math.max(0, gap);
+    const across = layout.rollsAlongDiamSide;
+    const axial = layout.rollsPerBottomTier / across;
+    const alongLength = state.horizAxis === 'along_length';
+    const canSupport = pitch < 2 * D;
+    const rise = pyramid ? (canSupport ? Math.sqrt((D - pitch / 2) * (D + pitch / 2)) : 0) : D + sheetHeight;
+    // At tier t+2 every interior center has a vertically aligned center at tier t.
+    const interTierOverlap = pyramid && canSupport && across >= 3 && belowContact(2 * rise, D);
+    const maxTiers = pyramid ? (canSupport ? (interTierOverlap ? 2 : across) : 0) : Infinity;
     return {
-        rollsPerTier,
-        totalRollsOnPallet,
-        sheetsPerPallet,
-        maxPyramidTiers,
-        totalHeightMm: Math.round(totalHeightMm)
+        layout, alongLength, pyramid, pitch, across, axial, gap, rise, maxTiers, rollHeight: D, sheetHeight,
+        capacity: layout.rollsPerBottomTier, interTierOverlap,
+        overhang: palletFootprint(pallet, layout.rects),
+        error: pyramid && !canSupport ? 'Пирамида недопустима: зазор не меньше диаметра, двух опор нет.' : ''
     };
 }
 
+function horizontalTierCenter(geometry, tier, acrossIndex, axialIndex) {
+    const { alongLength, layout, pitch, gap, pyramid, rollHeight, rise, sheetHeight } = geometry;
+    const origin = layout.rects[0];
+    const offset = (acrossIndex + (pyramid ? tier / 2 : 0)) * pitch;
+    const axialOffset = axialIndex * ((alongLength ? origin.w : origin.h) + gap);
+    return {
+        x: origin.x + (alongLength ? axialOffset : offset),
+        y: origin.y + (alongLength ? offset : axialOffset),
+        z: PALLET_HEIGHT_MM + sheetHeight + rollHeight / 2 + tier * rise
+    };
+}
+
+function calculatePalletStructureForTiers(tiersCount, D, B, gap, geometry = getPalletGeometry(D, B, gap)) {
+    const rollsPerTier = geometry.error ? 0 : geometry.capacity;
+    const maxPyramidTiers = geometry.pyramid ? geometry.maxTiers : null;
+    const effectiveTiers = rollsPerTier > 0 ? Math.min(tiersCount, maxPyramidTiers ?? Infinity) : 0;
+    const totalRollsOnPallet = geometry.pyramid
+        ? geometry.axial * effectiveTiers * (2 * geometry.across - effectiveTiers + 1) / 2
+        : rollsPerTier * effectiveTiers;
+    const sheetsPerPallet = state.useInterlayer && effectiveTiers > 0
+        ? (geometry.pyramid ? 1 : effectiveTiers) : 0;
+    const height = effectiveTiers > 0
+        ? PALLET_HEIGHT_MM + geometry.sheetHeight + geometry.rollHeight + (effectiveTiers - 1) * geometry.rise
+        : PALLET_HEIGHT_MM;
+    return { rollsPerTier, totalRollsOnPallet, sheetsPerPallet, maxPyramidTiers, effectiveTiers,
+        totalHeightMm: Math.round(height) };
+}
+
+function palletGeometryMessages(geometry) {
+    const messages = geometry.error ? [geometry.error] : [];
+    if (geometry.maxOverlap > 0) messages.push('Глубина пересечения: ' + formatLayoutMm(geometry.maxOverlap) + '.');
+    if (geometry.interTierOverlap) messages.push('Пирамида ограничена двумя ярусами: третий пересекается с первым.');
+    if (geometry.overhang) {
+        const sides = Object.entries({ left: 'слева', right: 'справа', front: 'спереди', back: 'сзади' })
+            .filter(([key]) => belowContact(0, geometry.overhang[key]))
+            .map(([key, title]) => title + ' ' + formatLayoutMm(geometry.overhang[key]));
+        if (sides.length) messages.push('Свес: ' + sides.join(', ') + '.'
+            + (geometry.error ? '' : ' Вместимость условная; устойчивость груза не подтверждена.'));
+    }
+    return messages;
+}
+
+function hasPalletOverhang(geometry) {
+    return Object.values(geometry.overhang || {}).some(mm => belowContact(0, mm));
+}
+
+function formatLayoutMm(value) {
+    return (value < 0.001 ? 'менее 0,001' : value.toLocaleString('ru-RU', { maximumFractionDigits: 3 })) + ' мм';
+}
+
 function doesSchemeFitPallet(scheme, palletW, palletH, rollDiam, gapMm) {
-    const effectiveD = rollDiam + Math.max(0, gapMm);
-    const allowedMaxD = (scheme.id === 'std_3') ? Math.max(scheme.maxDiam, 482) : scheme.maxDiam;
-    if (effectiveD > allowedMaxD + 0.5) return false;
+    const layout = inspectVerticalLayout(scheme, { w: palletW, h: palletH }, rollDiam, gapMm);
+    return layout.points.length > 0 && layout.points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))
+        && layout.collisions.length === 0 && !hasPalletOverhang(layout);
+}
 
-    const pts = getActualRollPositionsMm(scheme, palletW, palletH, rollDiam, gapMm);
-    const rMm = rollDiam / 2;
-    const tolerance = 2.5;
-
-    for (const pt of pts) {
-        if (
-            pt.x - rMm < -tolerance ||
-            pt.x + rMm > palletW + tolerance ||
-            pt.y - rMm < -tolerance ||
-            pt.y + rMm > palletH + tolerance
-        ) {
-            return false;
-        }
-    }
-
-    for (let i = 0; i < pts.length; i++) {
-        for (let j = i + 1; j < pts.length; j++) {
-            const dist = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
-            if (dist < effectiveD - 2.0) {
-                return false;
-            }
-        }
-    }
-
-    return true;
+function palletGrossKg(rollCount, grossRollKg, sheets) {
+    return rollCount > 0
+        ? rollCount * grossRollKg + state.palletWoodWeight + sheets * state.interlayerWeightKg + state.stretchWrapWeightKg
+        : 0;
 }
 
 function computeMaxAllowedTiers(calc) {
-    let bestTiers = 0;
-    const wrapW = state.useInterlayer ? state.stretchWrapWeightKg : 0;
-    const sheetW = state.useInterlayer ? state.interlayerWeightKg : 0;
-    const upperLimit = (state.orientation === 'horizontal' && state.horizStackType === 'pyramid')
-        ? calc.maxPyramidTiers
-        : 15;
-
-    for (let t = 1; t <= upperLimit; t++) {
-        const st = calculatePalletStructureForTiers(t, calc.rawD, calc.B, state.rollGap);
-        if (st.totalRollsOnPallet <= 0) break;
-        const grossW = st.totalRollsOnPallet * calc.grossWeightKg
-            + state.palletWoodWeight
-            + (state.useInterlayer ? st.sheetsPerPallet * sheetW + wrapW : 0);
-
-        if (st.totalHeightMm <= state.maxHeightLimitMm && grossW <= state.maxWeightLimitKg) {
-            bestTiers = t;
-        } else {
-            break;
-        }
+    const geometry = calc.geometry;
+    if (geometry.error || !geometry.capacity || !(geometry.rollHeight > 0)) return 0;
+    // A height-derived upper bound keeps the search finite, even when the roll mass is tiny.
+    let low = 0;
+    let high = geometry.pyramid ? geometry.maxTiers
+        : Math.max(0, Math.ceil((state.maxHeightLimitMm + 0.5 - PALLET_HEIGHT_MM) / geometry.rise));
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        const st = calculatePalletStructureForTiers(middle, calc.rawD, calc.B, state.rollGap, geometry);
+        const gross = palletGrossKg(st.totalRollsOnPallet, calc.grossWeightKg, st.sheetsPerPallet);
+        if (st.totalHeightMm <= state.maxHeightLimitMm && gross <= state.maxWeightLimitKg) low = middle;
+        else high = middle - 1;
     }
-    return bestTiers;
+    return low;
 }

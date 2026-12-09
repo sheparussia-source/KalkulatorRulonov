@@ -3,6 +3,7 @@
  * 0. ТОЧНАЯ ЛИНЕЙНАЯ ШКАЛА ВНЕШНЕГО ДИАМЕТРА РУЛОНА (D)
  ***********************************************************************/
 const MAX_ROLL_DIAMETER = 1200;
+const MAX_PREVIEW_ROLLS = 1200;
 const DIAM_SCALE_TICKS = [
     { value: 200, label: '200' },
     { value: 240, label: '240' },
@@ -152,21 +153,22 @@ function calculateAll() {
     const coreWeightKg = (coreVolumeCm3 * coreRho) / 1000;
     const grossWeightKg = netWeightKg + coreWeightKg;
 
-    const structure = calculatePalletStructureForTiers(state.tiers, D, B, gap);
+    const geometry = getPalletGeometry(D, B, gap);
+    const structure = calculatePalletStructureForTiers(state.tiers, D, B, gap, geometry);
     const rollsPerTier = structure.rollsPerTier;
     const totalRollsOnPallet = structure.totalRollsOnPallet;
     const sheetsPerPallet = structure.sheetsPerPallet;
     const totalHeightMm = structure.totalHeightMm;
 
-    const packagingAddWeightKg = state.useInterlayer
-        ? (sheetsPerPallet * state.interlayerWeightKg + state.stretchWrapWeightKg)
-        : 0;
+    const packagingAddWeightKg = totalRollsOnPallet > 0
+        ? sheetsPerPallet * state.interlayerWeightKg + state.stretchWrapWeightKg : 0;
 
     const totalPalletArea = areaSqM * totalRollsOnPallet;
     const totalPalletLength = lengthMeters * totalRollsOnPallet;
     const totalPalletNetWeight = netWeightKg * totalRollsOnPallet;
-    const totalTareWeight = coreWeightKg * totalRollsOnPallet + state.palletWoodWeight + packagingAddWeightKg;
-    const totalPalletGrossWeight = totalPalletNetWeight + totalTareWeight;
+    const totalTareWeight = coreWeightKg * totalRollsOnPallet
+        + (totalRollsOnPallet > 0 ? state.palletWoodWeight : 0) + packagingAddWeightKg;
+    const totalPalletGrossWeight = palletGrossKg(totalRollsOnPallet, grossWeightKg, sheetsPerPallet);
 
     const impPerRoll = calculateImpressions(lengthMeters, state.printStepMm, state.printStreams);
     const totalPalletImpressionsWhole = impPerRoll.wholeCount * totalRollsOnPallet;
@@ -192,6 +194,8 @@ function calculateAll() {
         totalRollsOnPallet,
         sheetsPerPallet,
         maxPyramidTiers: structure.maxPyramidTiers,
+        effectiveTiers: structure.effectiveTiers,
+        geometry,
         packagingAddWeightKg,
         totalHeightMm,
         totalPalletArea,
@@ -257,34 +261,16 @@ function drawTopViewCanvas(calc) {
     ctx.fillText(`${palletDim.h} мм`, 0, 0);
     ctx.restore();
 
-    let hasOverhang = false;
-    let hasOverlap = false;
-    let maxOverlapMm = 0;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     let occupiedAreaMm2 = 0;
 
     if (state.orientation === 'vertical') {
-        const scheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
-        const pts = getActualRollPositionsMm(scheme, palletDim.w, palletDim.h, calc.rawD, state.rollGap);
+        const pts = calc.geometry.points || [];
         const rMm = calc.rawD / 2;
         const rPx = rMm * scale;
         const coreRPx = (calc.d_core / 2) * scale;
-
-        const overlappingIndices = new Set();
-        const overlapPairs = [];
-        for (let i = 0; i < pts.length; i++) {
-            for (let j = i + 1; j < pts.length; j++) {
-                const dist = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
-                const overlap = calc.rawD - dist;
-                if (overlap > 1.5) {
-                    hasOverlap = true;
-                    overlappingIndices.add(i);
-                    overlappingIndices.add(j);
-                    if (overlap > maxOverlapMm) maxOverlapMm = overlap;
-                    overlapPairs.push({ i, j });
-                }
-            }
-        }
+        const overlapPairs = calc.geometry.collisions || [];
+        const overlappingIndices = new Set(overlapPairs.flatMap(({ i, j }) => [i, j]));
 
         pts.forEach((pt, idx) => {
             const left = pt.x - rMm;
@@ -297,8 +283,7 @@ function drawTopViewCanvas(calc) {
             if (top < minY) minY = top;
             if (bottom > maxY) maxY = bottom;
 
-            const isOut = (left < -2 || right > palletDim.w + 2 || top < -2 || bottom > palletDim.h + 2);
-            if (isOut) hasOverhang = true;
+            const isOut = [ -left, right - palletDim.w, -top, bottom - palletDim.h ].some(mm => belowContact(0, mm));
             const isColliding = overlappingIndices.has(idx);
 
             const cx = ox + pt.x * scale;
@@ -355,32 +340,11 @@ function drawTopViewCanvas(calc) {
 
         occupiedAreaMm2 = pts.length * Math.PI * rMm * rMm;
 
-        const effectiveD = calc.rawD + state.rollGap;
-        const exceedsSchemeMax = scheme && effectiveD > scheme.maxDiam && hasOverhang;
-        const banner = document.getElementById('overhangWarningBanner');
-        const bannerText = document.getElementById('overhangWarningText');
-
-        if (hasOverlap || hasOverhang || exceedsSchemeMax) {
-            banner.classList.remove('hidden');
-            const overhangX = Math.max(0, Math.round((maxX - minX) - palletDim.w));
-            const overhangY = Math.max(0, Math.round((maxY - minY) - palletDim.h));
-            if (hasOverlap) {
-                bannerText.textContent = `Внимание: рулоны наезжают друг на друга (нахлест до ${Math.round(maxOverlapMm)} мм)! Уменьшите диаметр или измените расстановку.`;
-            }
-            if (hasOverhang) {
-                const gapInfo = state.rollGap > 0 ? ` + зазор ${state.rollGap} мм = шаг ${effectiveD} мм` : '';
-                const overhang = `Внимание: рулоны выступают за края паллеты (Ø ${calc.rawD} мм${gapInfo}). Свес за края паллеты: ~${Math.max(1, overhangX, overhangY)} мм.`;
-                bannerText.textContent = hasOverlap ? bannerText.textContent + ' ' + overhang : overhang;
-            }
-        } else {
-            banner.classList.add('hidden');
-        }
     } else {
-        const horiz = calculateHorizontalLayout(palletDim.w, palletDim.h, calc.rawD, state.rollWidth, state.horizAxis, state.rollGap);
-        const banner = document.getElementById('overhangWarningBanner');
-        const bannerText = document.getElementById('overhangWarningText');
+        const horiz = calc.geometry.error ? null : calc.geometry.layout;
+        const rects = horiz?.rects || [];
 
-        horiz.rects.forEach((rc, idx) => {
+        rects.slice(0, MAX_PREVIEW_ROLLS).forEach((rc, idx) => {
             const left = rc.x - rc.w / 2;
             const right = rc.x + rc.w / 2;
             const top = rc.y - rc.h / 2;
@@ -390,8 +354,7 @@ function drawTopViewCanvas(calc) {
             if (top < minY) minY = top;
             if (bottom > maxY) maxY = bottom;
 
-            const isOut = (left < -2 || right > palletDim.w + 2 || top < -2 || bottom > palletDim.h + 2);
-            if (isOut) hasOverhang = true;
+            const isOut = [ -left, right - palletDim.w, -top, bottom - palletDim.h ].some(mm => belowContact(0, mm));
 
             const rx = ox + left * scale;
             const ry = oy + top * scale;
@@ -413,16 +376,33 @@ function drawTopViewCanvas(calc) {
             }
         });
 
-        if (hasOverhang) {
-            banner.classList.remove('hidden');
-            const overhangX = Math.max(0, Math.round((maxX - minX) - palletDim.w));
-            const overhangY = Math.max(0, Math.round((maxY - minY) - palletDim.h));
-            bannerText.textContent = `Внимание: при горизонтальной укладке габарит рулона выступает за края паллеты на ~${Math.max(1, overhangX, overhangY)} мм.`;
-        } else {
-            banner.classList.add('hidden');
+        if (horiz?.rects.length) {
+            minX = horiz.rects[0].x - horiz.rects[0].w / 2;
+            minY = horiz.rects[0].y - horiz.rects[0].h / 2;
+            const last = horiz.rects.at(-1);
+            maxX = last.x + last.w / 2;
+            maxY = last.y + last.h / 2;
         }
 
-        occupiedAreaMm2 = horiz.rects.length * calc.rawD * state.rollWidth;
+        if (calc.geometry.pyramid && calc.effectiveTiers > 1) {
+            // Dashed outlines are the topmost tier, projected onto the same base plan.
+            const tier = calc.effectiveTiers - 1;
+            const { across, axial } = calc.geometry;
+            const { w, h } = rects[0];
+            ctx.save();
+            ctx.strokeStyle = '#7c3aed';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            let drawn = 0;
+            for (let d = 0; d < across - tier && drawn < MAX_PREVIEW_ROLLS; d++) {
+                for (let a = 0; a < axial && drawn < MAX_PREVIEW_ROLLS; a++, drawn++) {
+                    const { x, y } = horizontalTierCenter(calc.geometry, tier, d, a);
+                    ctx.strokeRect(ox + (x - w / 2) * scale, oy + (y - h / 2) * scale, w * scale, h * scale);
+                }
+            }
+            ctx.restore();
+        }
+        occupiedAreaMm2 = rects.length * calc.rawD * state.rollWidth;
     }
 
     ctx.restore();
@@ -688,108 +668,55 @@ function drawSideViewCanvas(calc) {
     });
 
     if (state.orientation === 'vertical') {
-        const scheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
-        const pts = getActualRollPositionsMm(scheme, pW, pH, calc.rawD, state.rollGap);
+        const pts = (calc.geometry.points || []).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
         const rMm = calc.rawD / 2;
         const rollH = state.rollWidth;
-        const sheetH = state.useInterlayer ? Math.max(0, state.interlayerThickMm) : 0;
+        const sheetH = calc.geometry.sheetHeight || 0;
         const sheetMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
-
-        for (let t = 0; t < state.tiers; t++) {
-            const sheetCenterY = palletWoodH + t * (rollH + sheetH) + sheetH / 2;
+        const previewTiers = calc.geometry.error ? (pts.length ? 1 : 0) : calc.effectiveTiers;
+        let drawn = 0;
+        for (let t = 0; t < previewTiers && drawn < MAX_PREVIEW_ROLLS; t++) {
             if (sheetH > 0) {
-                const sGeo = new THREE.BoxGeometry(pW - 10, Math.max(3, sheetH), pH - 10);
+                const sGeo = new THREE.BoxGeometry(pW - 10, sheetH, pH - 10);
                 const sMesh = new THREE.Mesh(sGeo, sheetMat);
-                sMesh.position.set(0, sheetCenterY, 0);
+                sMesh.position.set(0, palletWoodH + t * (rollH + sheetH) + sheetH / 2, 0);
                 group.add(sMesh);
             }
-
             const centerY = palletWoodH + t * (rollH + sheetH) + sheetH + rollH / 2;
-
-            pts.forEach((pt) => {
-                const isOut = (
-                    pt.x - rMm < -2.5 ||
-                    pt.x + rMm > pW + 2.5 ||
-                    pt.y - rMm < -2.5 ||
-                    pt.y + rMm > pH + 2.5
-                );
-
+            for (const pt of pts) {
+                if (drawn >= MAX_PREVIEW_ROLLS) break;
+                const isOut = [rMm - pt.x, pt.x + rMm - pW, rMm - pt.y, pt.y + rMm - pH]
+                    .some(mm => belowContact(0, mm));
                 const rollMesh = create3DRollMesh(calc.rawD, calc.d_core, rollH, isOut, t);
                 rollMesh.position.set(pt.x - pW / 2, centerY, pt.y - pH / 2);
                 group.add(rollMesh);
-            });
+                drawn++;
+            }
         }
-    } else {
-        const horiz = calculateHorizontalLayout(pW, pH, calc.rawD, state.rollWidth, state.horizAxis, state.rollGap);
-        const rMm = calc.rawD / 2;
-        const rollLen = state.rollWidth;
-        const g = Math.max(0, state.rollGap);
-        const isAlongLength = (state.horizAxis === 'along_length');
-        const isPyramid = (state.horizStackType === 'pyramid');
-        const sheetH = state.useInterlayer ? Math.max(0, state.interlayerThickMm) : 0;
+    } else if (!calc.geometry.error) {
+        const { alongLength, pyramid, across, axial, sheetHeight, rise, layout } = calc.geometry;
         const sheetMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
+        const { w, h } = layout.rects[0];
+        let drawn = 0;
 
-        const axialCount = isAlongLength ? horiz.cols : horiz.rows;
-        const baseDiamCount = isAlongLength ? horiz.rows : horiz.cols;
-        const effectiveTiers = isPyramid ? Math.min(state.tiers, baseDiamCount) : state.tiers;
-
-        const totalAxialSpan = axialCount * rollLen + (axialCount - 1) * g;
-        const startAxial = -totalAxialSpan / 2 + rollLen / 2;
-
-        const pitchDiam = calc.rawD + g;
-        const totalBaseDiamSpan = baseDiamCount * calc.rawD + (baseDiamCount - 1) * g;
-        const startBaseDiam = -totalBaseDiamSpan / 2 + rMm;
-
-        if (isPyramid && sheetH > 0) {
-            const sGeo = new THREE.BoxGeometry(pW - 10, Math.max(3, sheetH), pH - 10);
-            const sMesh = new THREE.Mesh(sGeo, sheetMat);
-            sMesh.position.set(0, palletWoodH + sheetH / 2, 0);
-            group.add(sMesh);
-        }
-
-        for (let t = 0; t < effectiveTiers; t++) {
-            const countAlongD = isPyramid ? Math.max(0, baseDiamCount - t) : baseDiamCount;
-            if (countAlongD <= 0) break;
-
-            if (!isPyramid && sheetH > 0) {
-                const sheetCenterY = palletWoodH + t * (calc.rawD + sheetH) + sheetH / 2;
-                const sGeo = new THREE.BoxGeometry(pW - 10, Math.max(3, sheetH), pH - 10);
+        for (let t = 0; t < calc.effectiveTiers && drawn < MAX_PREVIEW_ROLLS; t++) {
+            if (sheetHeight > 0 && (!pyramid || t === 0)) {
+                const sGeo = new THREE.BoxGeometry(pW - 10, sheetHeight, pH - 10);
                 const sMesh = new THREE.Mesh(sGeo, sheetMat);
-                sMesh.position.set(0, sheetCenterY, 0);
+                sMesh.position.set(0, palletWoodH + (pyramid ? 0 : t * rise) + sheetHeight / 2, 0);
                 group.add(sMesh);
             }
-
-            const rowShiftD = isPyramid ? t * (pitchDiam / 2) : 0;
-            const centerY = isPyramid
-                ? palletWoodH + sheetH + rMm + t * (calc.rawD * (Math.sqrt(3) / 2))
-                : palletWoodH + t * (calc.rawD + sheetH) + sheetH + rMm;
-
-            for (let dIdx = 0; dIdx < countAlongD; dIdx++) {
-                const posDiam = startBaseDiam + rowShiftD + dIdx * pitchDiam;
-
-                for (let aIdx = 0; aIdx < axialCount; aIdx++) {
-                    const posAxial = startAxial + aIdx * (rollLen + g);
-                    const xPos = isAlongLength ? posAxial : posDiam;
-                    const zPos = isAlongLength ? posDiam : posAxial;
-                    const halfSpanX = isAlongLength ? rollLen / 2 : rMm;
-                    const halfSpanZ = isAlongLength ? rMm : rollLen / 2;
-                    const isOut = (
-                        xPos - halfSpanX < -pW / 2 - 2.5 ||
-                        xPos + halfSpanX > pW / 2 + 2.5 ||
-                        zPos - halfSpanZ < -pH / 2 - 2.5 ||
-                        zPos + halfSpanZ > pH / 2 + 2.5
-                    );
-
-                    const rollMesh = create3DRollMesh(calc.rawD, calc.d_core, rollLen, isOut, t);
-
-                    if (isAlongLength) {
-                        rollMesh.rotation.z = Math.PI / 2;
-                        rollMesh.position.set(xPos, centerY, zPos);
-                    } else {
-                        rollMesh.rotation.x = Math.PI / 2;
-                        rollMesh.position.set(xPos, centerY, zPos);
-                    }
-                    group.add(rollMesh);
+            const countAlongD = pyramid ? across - t : across;
+            for (let d = 0; d < countAlongD && drawn < MAX_PREVIEW_ROLLS; d++) {
+                for (let a = 0; a < axial && drawn < MAX_PREVIEW_ROLLS; a++, drawn++) {
+                    const { x, y, z } = horizontalTierCenter(calc.geometry, t, d, a);
+                    const isOut = [w / 2 - x, x + w / 2 - pW, h / 2 - y, y + h / 2 - pH]
+                        .some(mm => belowContact(0, mm));
+                    const mesh = create3DRollMesh(calc.rawD, calc.d_core, state.rollWidth, isOut, t);
+                    if (alongLength) mesh.rotation.z = Math.PI / 2;
+                    else mesh.rotation.x = Math.PI / 2;
+                    mesh.position.set(x - pW / 2, z, y - pH / 2);
+                    group.add(mesh);
                 }
             }
         }
@@ -844,7 +771,11 @@ function renderSchemeCards() {
 
     container.innerHTML = filtered.map(scheme => {
         const isActive = (state.orientation === 'vertical' && state.activeSchemeId === scheme.id);
-        const isFit = doesSchemeFitPallet(scheme, palletDim.w, palletDim.h, state.rollDiam, state.rollGap);
+        const layout = inspectVerticalLayout(scheme, palletDim, state.rollDiam, state.rollGap);
+        const overlaps = layout.collisions.length > 0;
+        const overhang = hasPalletOverhang(layout);
+        const isFit = layout.points.length > 0 && !overlaps && !overhang;
+        const fitLabel = overlaps ? 'Пересечение · черновик' : overhang ? 'Свес' : isFit ? 'В габарите' : 'Нет схемы';
 
         return `
             <div onclick="manualSelectScheme('${scheme.id}')"
@@ -872,7 +803,7 @@ function renderSchemeCards() {
                 <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
                     <span class="mono font-medium text-slate-500">${scheme.pallet || '1200×800'}</span>
                     <span class="px-1.5 py-0.5 rounded font-semibold ${isFit ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-                        ${isFit ? 'Подходит по Ø' : `Макс ${scheme.maxDiam} мм`}
+                        ${fitLabel}
                     </span>
                 </div>
             </div>
@@ -893,31 +824,21 @@ function pluralizeRolls(n) {
  ***********************************************************************/
 function autoSelectBestScheme() {
     const palletDim = PALLET_DIMENSIONS[state.palletType];
-    const effectiveD = state.rollDiam + Math.max(0, state.rollGap);
-
-    let fittingCandidates = state.schemes.filter(s =>
-        doesSchemeFitPallet(s, palletDim.w, palletDim.h, state.rollDiam, state.rollGap)
-    );
-
-    if (fittingCandidates.length) {
-        fittingCandidates.sort((a, b) => {
-            if (b.points.length !== a.points.length) return b.points.length - a.points.length;
-            const aSamePallet = (a.pallet === state.palletType) ? 1 : 0;
-            const bSamePallet = (b.pallet === state.palletType) ? 1 : 0;
-            if (bSamePallet !== aSamePallet) return bSamePallet - aSamePallet;
-            return a.maxDiam - b.maxDiam;
-        });
-        state.activeSchemeId = fittingCandidates[0].id;
-    } else {
-        let byDiam = state.schemes.filter(s => s.maxDiam >= effectiveD);
-        if (byDiam.length) {
-            byDiam.sort((a, b) => b.points.length - a.points.length || a.maxDiam - b.maxDiam);
-            state.activeSchemeId = byDiam[0].id;
-        } else {
-            const sortedByMax = [...state.schemes].sort((a, b) => b.maxDiam - a.maxDiam);
-            if (sortedByMax.length) state.activeSchemeId = sortedByMax[0].id;
-        }
-    }
+    const grossRollKg = calculateAll().grossWeightKg;
+    const sheets = Number(state.useInterlayer);
+    const oneTierHeight = Math.round(PALLET_HEIGHT_MM + state.rollWidth + sheets * state.interlayerThickMm);
+    const candidates = state.schemes.map(scheme => ({
+        scheme, layout: inspectVerticalLayout(scheme, palletDim, state.rollDiam, state.rollGap)
+    })).filter(({ layout }) => layout.points.length && !layout.collisions.length
+        && layout.points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+    const feasible = candidates.filter(({ layout }) => oneTierHeight <= state.maxHeightLimitMm
+        && palletGrossKg(layout.points.length, grossRollKg, sheets) <= state.maxWeightLimitKg);
+    const ranked = feasible.length ? feasible : candidates;
+    ranked.sort((a, b) => Number(hasPalletOverhang(a.layout)) - Number(hasPalletOverhang(b.layout))
+        || b.layout.points.length - a.layout.points.length
+        || Number(b.scheme.pallet === state.palletType) - Number(a.scheme.pallet === state.palletType)
+        || a.scheme.maxDiam - b.scheme.maxDiam);
+    if (ranked.length) state.activeSchemeId = ranked[0].scheme.id;
 
     state.autoSelectScheme = true;
     const chk = document.getElementById('chkAutoScheme');
@@ -964,7 +885,7 @@ function updateBatchCalculationUI(calc, maxAllowedTiers) {
 
     document.getElementById('batchTotalPallets').textContent = batch.canPack ? totalPallets.toLocaleString('ru-RU') : '—';
     if (!batch.canPack) {
-        document.getElementById('batchFullPalletsBreakdown').textContent = NO_VALID_TIERS;
+        document.getElementById('batchFullPalletsBreakdown').textContent = batch.reason;
     } else if (remainderRolls > 0 && fullPallets > 0) {
         document.getElementById('batchFullPalletsBreakdown').textContent = `${fullPallets} полн. + 1 неполн.`;
     } else if (remainderRolls > 0 && fullPallets === 0) {
@@ -1005,7 +926,7 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
             pyramidHintEl.classList.remove('hidden');
             document.getElementById('lblMaxPyramidTiers').textContent = calc.maxPyramidTiers;
         }
-        if (state.tiers > calc.maxPyramidTiers) {
+        if (calc.maxPyramidTiers > 0 && state.tiers > calc.maxPyramidTiers) {
             state.tiers = calc.maxPyramidTiers;
             document.getElementById('inputTiers').value = state.tiers;
             calc = calculateAll();
@@ -1089,9 +1010,10 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     document.getElementById('resRollCoreSub').textContent = `${calc.coreWeightKg.toFixed(2)} кг`;
 
     document.getElementById('resTotalRolls').textContent = calc.totalRollsOnPallet;
-    document.getElementById('resRollsBreakdown').textContent = (state.orientation === 'horizontal' && state.horizStackType === 'pyramid')
-        ? `пирамида ${state.tiers} яр.`
-        : `${calc.rollsPerTier} шт × ${state.tiers} яр.`;
+    const rollBreakdown = calc.geometry.pyramid ? `пирамида ${calc.effectiveTiers} яр.`
+        : `${calc.rollsPerTier} шт × ${calc.effectiveTiers} яр.`;
+    document.getElementById('resRollsBreakdown').textContent = rollBreakdown
+        + (!calc.geometry.error && hasPalletOverhang(calc.geometry) ? ' · условная вместимость, свес' : '');
 
     document.getElementById('resPalletGrossWeight').textContent = Math.round(calc.totalPalletGrossWeight).toLocaleString('ru-RU');
     document.getElementById('resPalletTotalArea').textContent = `${Math.round(calc.totalPalletArea).toLocaleString('ru-RU')} м²`;
@@ -1102,18 +1024,20 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     const isHeightOver = calc.totalHeightMm > state.maxHeightLimitMm;
     const isWeightOver = calc.totalPalletGrossWeight > state.maxWeightLimitKg;
     const maxAllowedTiers = computeMaxAllowedTiers(calc);
+    const inputTiers = document.getElementById('inputTiers');
+    inputTiers.max = Math.max(1, maxAllowedTiers);
     const limitsBox = document.getElementById('palletLimitsStatusBox');
     const limitsText = document.getElementById('palletLimitsStatusText');
     const limitsHint = document.getElementById('palletLimitsMaxTiersHint');
 
-    if (isHeightOver || isWeightOver || maxAllowedTiers === 0) {
+    if (isHeightOver || isWeightOver || maxAllowedTiers === 0 || calc.effectiveTiers > maxAllowedTiers) {
         limitsBox.className = 'text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-300 flex items-center justify-between';
         const reasons = [];
         if (isHeightOver) reasons.push(`Высота ${calc.totalHeightMm} > ${state.maxHeightLimitMm} мм`);
         if (isWeightOver) reasons.push(`Вес ${Math.round(calc.totalPalletGrossWeight)} > ${state.maxWeightLimitKg} кг`);
         limitsText.textContent = [
             reasons.length ? `⚠ Превышение: ${reasons.join(', ')}` : '',
-            maxAllowedTiers === 0 ? NO_VALID_TIERS : ''
+            maxAllowedTiers === 0 ? calc.geometry.error || NO_VALID_TIERS : ''
         ].filter(Boolean).join(' ');
     } else {
         limitsBox.className = 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-between';
@@ -1129,6 +1053,16 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     const palletDim = PALLET_DIMENSIONS[state.palletType];
     document.getElementById('lblCanvasPalletDim').textContent = palletDim.name;
     document.getElementById('lblTotalPalletHeight').textContent = `Высота: ${calc.totalHeightMm} мм`;
+    const layoutMessages = palletGeometryMessages(calc.geometry);
+    if (calc.totalRollsOnPallet > MAX_PREVIEW_ROLLS) {
+        layoutMessages.push(`Предпросмотр ограничен ${MAX_PREVIEW_ROLLS} рулонами. Расчёт показан для полной паллеты.`);
+    }
+    if (calc.geometry.pyramid && calc.effectiveTiers > 1) {
+        layoutMessages.push('Пунктир на виде сверху показывает верхний ярус.');
+    }
+    const banner = document.getElementById('overhangWarningBanner');
+    banner.classList.toggle('hidden', !layoutMessages.length);
+    document.getElementById('overhangWarningText').textContent = layoutMessages.join(' ');
 
     const activeScheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
     if (state.orientation === 'vertical' && activeScheme) {
@@ -1361,7 +1295,9 @@ function selectOrientation(orient) {
 }
 
 function changeTiers(delta) {
-    const next = Math.max(1, Math.min(20, state.tiers + delta));
+    const allowed = computeMaxAllowedTiers(calculateAll());
+    if (!allowed) return;
+    const next = Math.max(1, Math.min(allowed, state.tiers + delta));
     state.tiers = next;
     document.getElementById('inputTiers').value = next;
     updateUI();
@@ -1885,7 +1821,7 @@ function drawModalEditorCanvas() {
         for (let j = i + 1; j < modalPointsMm.length; j++) {
             const dist = Math.hypot(modalPointsMm[i].x - modalPointsMm[j].x, modalPointsMm[i].y - modalPointsMm[j].y);
             const overlap = maxD - dist;
-            if (overlap > 1.5) {
+            if (belowContact(dist, maxD)) {
                 overlappingSet.add(i);
                 overlappingSet.add(j);
                 if (overlap > maxOverlapMm) maxOverlapMm = overlap;
@@ -1903,7 +1839,7 @@ function drawModalEditorCanvas() {
         const overT = Math.max(0, rMm - pt.y);
         const overB = Math.max(0, (pt.y + rMm) - pDim.h);
         const overMax = Math.max(overL, overR, overT, overB);
-        const isOut = overMax > 2;
+        const isOut = belowContact(0, overMax);
         if (isOut) {
             overhangCount++;
             if (overMax > maxOverhangMm) maxOverhangMm = overMax;
@@ -1986,10 +1922,10 @@ function drawModalEditorCanvas() {
 
     if (overlapPairs.length > 0) {
         banner.className = 'mb-2 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between bg-rose-50 text-rose-800 border border-rose-300';
-        bannerTxt.textContent = `⚠ Обнаружен нахлест рулонов (${overlapPairs.length} пересеч., макс. -${Math.round(maxOverlapMm)} мм)! Нажмите «Убрать нахлесты» или уменьшите Ø.`;
+        bannerTxt.textContent = `⚠ Обнаружен нахлест рулонов (${overlapPairs.length} пересеч., до ${formatLayoutMm(maxOverlapMm)}). С пересечением схема сохранится как черновик.`;
     } else if (overhangCount > 0) {
         banner.className = 'mb-2 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between bg-amber-50 text-amber-900 border border-amber-300';
-        bannerTxt.textContent = `⚠ Выход за край паллеты у ${overhangCount} рул. (свес ~${Math.round(maxOverhangMm)} мм).`;
+        bannerTxt.textContent = `⚠ Выход за край паллеты у ${overhangCount} рул. (свес до ${formatLayoutMm(maxOverhangMm)}).`;
     } else {
         banner.className = 'mb-2 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between bg-emerald-50 text-emerald-800 border border-emerald-200';
         bannerTxt.textContent = '✓ Все рулоны размещены без нахлестов и свесов.';
@@ -2288,11 +2224,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
     bindCheckedNumber(document.getElementById('inputTiers'), {
         min: 1,
-        max: 20,
+        max: () => Math.max(1, computeMaxAllowedTiers(calculateAll())),
         integer: true,
         capHigh: true,
         display: () => state.tiers,
         onValid: (v) => {
+            if (!computeMaxAllowedTiers(calculateAll())) return;
             state.tiers = v;
             updateUI();
         }
@@ -2334,8 +2271,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('chkUseInterlayer').addEventListener('change', (e) => {
         state.useInterlayer = e.target.checked;
-        const grid = document.getElementById('interlayerSettingsGrid');
-        if (grid) grid.classList.toggle('opacity-40', !state.useInterlayer);
+        for (const id of ['sheetThicknessSetting', 'sheetWeightSetting']) {
+            document.getElementById(id).classList.toggle('opacity-40', !state.useInterlayer);
+        }
         updateUI();
     });
 
@@ -2516,7 +2454,9 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('inputMaxHeightLimit').value = 1800;
         document.getElementById('inputMaxWeightLimit').value = 1000;
         document.getElementById('chkUseInterlayer').checked = true;
-        document.getElementById('interlayerSettingsGrid').classList.remove('opacity-40');
+        for (const id of ['sheetThicknessSetting', 'sheetWeightSetting']) {
+            document.getElementById(id).classList.remove('opacity-40');
+        }
         document.getElementById('inputSheetThickness').value = 4;
         document.getElementById('inputSheetWeight').value = 0.8;
         document.getElementById('inputWrapWeight').value = 1.5;
