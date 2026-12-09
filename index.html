@@ -1,51 +1,103 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Калькулятор площади рулонов и схем паллетирования</title>
+    <meta name="description" content="SHEPAX — инженерный калькулятор площади, метража, веса рулонов, оттисков и схем паллетирования.">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <title>SHEPAX · Калькулятор рулонов</title>
+    <script>
+        try {
+            if (window.localStorage.getItem('shepax_rolls_theme') === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        } catch (_) {}
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body class="min-h-screen flex flex-col">
 
-    <!-- Верхняя панель навигации -->
-    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
-        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <!-- Верхняя панель навигации SHEPAX -->
+    <header class="sx-header sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner shrink-0">
-                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                    <div class="w-9 h-9 rounded-[9px] flex items-center justify-center shrink-0" aria-hidden="true">
+                        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="1" y="1" width="34" height="34" rx="9" fill="var(--sx-mark-bg)" stroke="var(--sx-mark-border)" stroke-width="1.3"/>
+                            <path d="M8.5 8.5H27.5V12.5H13.6L17.2 14.6H11.2L8.5 13.0V8.5Z" fill="var(--sx-text-primary)"/>
+                            <path d="M11.6 16.3H21.2L24.4 19.7H14.8L11.6 16.3Z" fill="var(--sx-accent)"/>
+                            <path d="M27.5 27.5H8.5V23.5H22.4L18.8 21.4H24.8L27.5 23.0V27.5Z" fill="var(--sx-text-secondary)"/>
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <h1 class="text-lg sm:text-xl font-bold tracking-tight">RollCalc Pro <span class="text-xs font-medium bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2 py-0.5 rounded-full ml-1">Паллетирование и Намотка</span></h1>
-                        <p class="text-xs text-slate-400">Калькулятор площади, метража, веса рулонов, оттисков и схем укладки на паллеты</p>
+                        <div class="flex items-baseline gap-2 flex-wrap">
+                            <span class="sx-brand-wordmark">SHEPAX</span>
+                            <span style="color: var(--sx-border-strong);" aria-hidden="true">·</span>
+                            <h1 class="text-base sm:text-lg font-bold tracking-tight" style="color: var(--sx-text-primary);">Калькулятор рулонов</h1>
+                        </div>
+                        <p class="text-[11px] sm:text-xs" style="color: var(--sx-text-muted);">Площадь, метраж, вес рулонов, оттиски и схемы паллетирования</p>
                     </div>
                 </div>
-                <p class="text-[11px] leading-snug font-normal text-slate-400 max-w-[18rem]">Разработал: Ощепков Дмитрий, специально для площадки Готэк-Полипак Арамиль</p>
+                <p class="text-[11px] leading-snug font-normal max-w-[19rem] pl-3 border-l hidden xl:block" style="color: var(--sx-text-muted); border-color: var(--sx-border-hairline);">Разработал: Ощепков Дмитрий, специально для площадки Готэк-Полипак Арамиль</p>
             </div>
 
-            <div class="flex items-center gap-2 sm:gap-3">
-                <button type="button" id="btnOpenCustomModal" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow transition cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="flex items-center flex-wrap gap-2">
+                <button type="button" id="btnOpenCustomModal" class="sx-btn sx-btn-primary">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                     </svg>
-                    <span>Добавить свой вариант укладки</span>
+                    <span>Своя схема</span>
                 </button>
-                <button type="button" id="btnPrintPdf" onclick="printCalculationCard()" class="inline-flex items-center px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer" title="Печать карточки расчета">PDF</button>
-                <button type="button" id="btnResetDefaults" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer" title="Сбросить параметры к стандартным">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button type="button" id="btnCopySummary" class="sx-btn sx-btn-soft" data-help-title="Копировать сводку" data-help="Копирует ключевые параметры рулона, паллеты и партии в буфер обмена для вставки в переписку или комментарий заказа.">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2" stroke-width="2"></rect>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+                    </svg>
+                    <span class="hidden sm:inline">Сводка</span>
+                </button>
+                <button type="button" id="btnPrintPdf" onclick="printCalculationCard()" class="sx-btn" data-help-title="Печать / PDF" data-help="Формирует чистую светлую карточку расчёта рулона, паллеты и таблицы сравнения упаковки для печати или сохранения в PDF.">PDF</button>
+                <button type="button" id="btnResetDefaults" class="sx-btn" data-help-title="Сброс параметров" data-help="Возвращает все параметры рулона, паллеты и партии к исходным значениям по умолчанию.">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                     </svg>
                     <span class="hidden sm:inline">Сброс</span>
                 </button>
+                <button type="button" id="btnThemeToggle" class="sx-btn" aria-pressed="false" aria-label="Переключить на тёмную тему" data-help-title="Тема интерфейса" data-help="Переключает светлую и тёмную тему SHEPAX. 2D-чертёж и печать всегда сохраняют высокий светлый контраст.">
+                    <svg class="sx-ico-sun w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <svg class="sx-ico-moon w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                    </svg>
+                    <span class="sx-theme-label hidden sm:inline">Светлая</span>
+                </button>
             </div>
         </div>
     </header>
+
+    <!-- Липкая панель быстрой навигации и живой сводки расчёта -->
+    <div id="sxQuickBar" class="sx-quickbar">
+        <div class="sx-quickbar-inner">
+            <nav class="sx-quick-nav" aria-label="Быстрый переход по разделам">
+                <a class="sx-quick-link" href="#sec-roll">1. Рулон</a>
+                <a class="sx-quick-link" href="#sec-pallet">2. Паллета</a>
+                <a class="sx-quick-link" href="#sec-drawing">Чертёж 2D/3D</a>
+                <a class="sx-quick-link" href="#sec-batch">Партия</a>
+                <a class="sx-quick-link" href="#sec-compare">Сравнение</a>
+                <a class="sx-quick-link" href="#sec-schemes">3. Схемы</a>
+            </nav>
+            <div class="sx-quick-metrics" aria-label="Текущие итоги расчёта">
+                <span class="sx-qchip"><span>Рулон:</span> <strong id="qbRollSpec">Ø 235 · 500 мм</strong></span>
+                <span class="sx-qchip"><strong id="qbRollMetrics">734,520 м · 367.3 м²</strong></span>
+                <span class="sx-qchip sx-qchip-accent"><span>Паллета:</span> <strong id="qbPalletSummary">36 шт · 661 кг</strong></span>
+                <span class="sx-qchip"><span>Партия:</span> <strong id="qbBatchPallets">5 палл.</strong></span>
+            </div>
+        </div>
+    </div>
 
     <!-- Основная сетка приложения -->
     <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -54,13 +106,13 @@
         <div class="lg:col-span-4 space-y-5">
 
             <!-- БЛОК 1: Параметры рулона и материала -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <section id="sec-roll" class="sx-section-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-6 bg-blue-600 rounded-full"></span>
+                    <div class="flex items-center gap-2.5">
+                        <span class="sx-section-marker"></span>
                         <h2 class="font-bold text-slate-800 text-base">1. Параметры рулона и материала</h2>
                     </div>
-                    <span class="text-xs font-medium text-slate-400">Геометрия и сырье</span>
+                    <span class="text-xs font-medium text-slate-400">Геометрия и сырьё</span>
                 </div>
 
                 <div class="space-y-4">
@@ -83,15 +135,18 @@
 
                     <!-- Длина намотки / Метраж рулона (L) + Целевой вес 1 рулона -->
                     <div class="bg-blue-50/50 p-3.5 rounded-xl border border-blue-200/80 space-y-2.5">
-                        <div class="flex justify-between items-center">
-                            <div>
-                                <label for="inputRollLength" class="text-xs font-semibold uppercase tracking-wider text-blue-900 block">Метраж рулона (Длина намотки)</label>
-                                <span class="text-[10px] text-slate-500">Точный двусторонний пересчет с Ø и весом</span>
+                        <div class="flex justify-between items-center gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <label for="inputRollLength" class="text-xs font-semibold uppercase tracking-wider text-blue-900 block">Метраж рулона (Длина намотки)</label>
+                                    <button type="button" class="sx-help-trigger" data-help-title="Двусторонний расчёт намотки" data-help="Введите метраж (пог. м) или целевой вес нетто (кг) — внешний диаметр D и связанные показатели пересчитаются автоматически по спиральной формуле без изменения шага.">?</button>
+                                </div>
+                                <span class="text-[10px] text-slate-500">Точный двусторонний пересчёт с Ø и весом</span>
                             </div>
-                            <div class="flex items-center gap-1">
+                            <div class="flex items-center gap-1.5 shrink-0">
                                 <input type="text" inputmode="decimal" id="inputRollLength" min="0.001" max="100000" step="0.001" value="734"
                                     class="mono w-24 text-right font-bold text-blue-700 bg-white border border-blue-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <span class="text-xs font-semibold text-slate-600">пог. м</span>
+                                <span class="text-xs font-semibold text-slate-600 whitespace-nowrap">пог. м</span>
                             </div>
                         </div>
                         <div class="flex items-center justify-between gap-1 flex-wrap">
@@ -119,15 +174,18 @@
                         </div>
 
                         <!-- Переключатель режима пересчета при смене толщины или шпули -->
-                        <div class="pt-2 border-t border-blue-200/60 flex items-center justify-between text-[11px] gap-1">
-                            <span class="text-slate-600 font-medium">При смене толщины / шпули:</span>
+                        <div class="pt-2 border-t border-blue-200/60 flex items-center justify-between text-[11px] gap-1.5 flex-wrap">
+                            <span class="text-slate-600 font-medium inline-flex items-center gap-1">
+                                <span>При смене толщины / шпули:</span>
+                                <button type="button" class="sx-help-trigger" data-help-title="Режим пересчёта" data-help="«Менять Ø рулона» фиксирует заданный метраж и пересчитывает диаметр D. «Менять метраж» фиксирует диаметр D и пересчитывает длину намотки.">?</button>
+                            </span>
                             <div class="inline-flex rounded-lg bg-white p-0.5 border border-blue-200 shrink-0">
                                 <button type="button" id="btnLockLength" onclick="setCalcLockMode('length')"
-                                    class="px-2 py-0.5 rounded-md font-semibold bg-blue-600 text-white transition cursor-pointer" title="Сохранять точный метраж, менять внешний диаметр D">
+                                    class="px-2 py-0.5 rounded-md font-semibold bg-blue-600 text-white transition cursor-pointer" data-help-title="Фиксация метража" data-help="Сохраняет точный метраж намотки и пересчитывает внешний диаметр D.">
                                     Менять Ø рулона
                                 </button>
                                 <button type="button" id="btnLockDiam" onclick="setCalcLockMode('diam')"
-                                    class="px-2 py-0.5 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer" title="Сохранять внешний диаметр D, менять метраж">
+                                    class="px-2 py-0.5 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer" data-help-title="Фиксация диаметра" data-help="Сохраняет внешний диаметр D и пересчитывает метраж рулона.">
                                     Менять метраж
                                 </button>
                             </div>
@@ -245,8 +303,11 @@
                         </div>
 
                         <div class="pt-2 border-t border-sky-200/60 space-y-1.5 text-[11px]">
-                            <span class="text-slate-600 font-medium">Ручьев по ширине рулона</span>
-                            <div id="streamButtons" class="grid grid-cols-12 gap-0.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-600 font-medium">Ручьёв по ширине рулона</span>
+                                <button type="button" class="sx-help-trigger" data-help-title="Оттиски и ручьи" data-help="Количество целых штук в рулоне считается как floor(длина в мм / шаг в мм) × число ручьёв. Остаток менее одного шага показан в мм.">?</button>
+                            </div>
+                            <div id="streamButtons" class="grid grid-cols-6 sm:grid-cols-12 gap-1">
                                 <button type="button" id="btnStreams_1" onclick="selectPrintStreams(1)" class="py-0.5 rounded font-semibold bg-sky-600 text-white text-[11px] cursor-pointer">1</button>
                                 <button type="button" id="btnStreams_2" onclick="selectPrintStreams(2)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">2</button>
                                 <button type="button" id="btnStreams_3" onclick="selectPrintStreams(3)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">3</button>
@@ -317,10 +378,10 @@
             </section>
 
             <!-- БЛОК 2: Паллета и ориентация укладки -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <section id="sec-pallet" class="sx-section-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-6 bg-indigo-600 rounded-full"></span>
+                    <div class="flex items-center gap-2.5">
+                        <span class="sx-section-marker"></span>
                         <h2 class="font-bold text-slate-800 text-base">2. Паллета и способ укладки</h2>
                     </div>
                     <span class="text-xs font-medium text-slate-400">Габариты и ярусы</span>
@@ -462,7 +523,7 @@
                             </div>
                             <button type="button" onclick="autoFitTiersToLimits()"
                                 class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-2xs transition cursor-pointer shrink-0"
-                                title="Автоматически выставить максимальное число ярусов без превышения высоты и веса">
+                                data-help-title="Подбор ярусов под лимит" data-help="Автоматически выставляет максимальное число ярусов, не превышающее заданный предел высоты (мм) и веса брутто (кг).">
                                 Макс. ярусов под лимит
                             </button>
                         </div>
@@ -539,8 +600,8 @@
         <div class="lg:col-span-8 space-y-6">
 
             <!-- Верхние 4 крупные карточки итогов -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm relative overflow-hidden">
+            <div id="sec-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                <div class="sx-kpi-card bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm relative overflow-hidden">
                     <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Площадь 1 рулона</div>
                     <div class="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0">
                         <span id="resRollArea" class="mono text-2xl sm:text-3xl font-extrabold text-blue-600">0.0</span>
@@ -578,7 +639,7 @@
                     </div>
                 </div>
 
-                <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm relative overflow-hidden">
+                <div class="sx-kpi-hero bg-slate-900 text-white rounded-2xl p-4 shadow-sm relative overflow-hidden">
                     <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Всего на паллете</div>
                     <div class="mt-1 flex items-baseline justify-between gap-2">
                         <div>
@@ -598,19 +659,19 @@
             </div>
 
             <!-- Интерактивный чертеж 2D + 3D -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <section id="sec-drawing" class="sx-section-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
                     <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="w-2.5 h-6 bg-emerald-600 rounded-full"></span>
-                            <h2 class="font-bold text-slate-800 text-base">Интерактивный чертеж укладки на паллету</h2>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <span class="sx-section-marker"></span>
+                            <h2 class="font-bold text-slate-800 text-base">Интерактивный чертёж укладки на паллету</h2>
                             <span id="badgeActiveSchemeName" class="text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full">Схема</span>
                         </div>
                         <p id="subSchemeStatus" class="text-xs text-slate-500 mt-0.5">Масштабная схема расположения рулонов с проверкой габаритов</p>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer select-none">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer select-none" data-help-title="Автоподбор схемы" data-help="При изменении диаметра D или типа паллеты автоматически выбирает схему с максимальным числом рулонов без свеса и нахлёста.">
                             <input type="checkbox" id="chkAutoScheme" checked class="rounded text-blue-600 focus:ring-blue-500">
                             <span>Автоподбор схемы по Ø</span>
                         </label>
@@ -641,7 +702,7 @@
                             <span>ВИД СВЕРХУ (План яруса)</span>
                             <span id="lblCanvasPalletDim" class="mono text-slate-700">1200 × 800 мм</span>
                         </div>
-                        <div class="w-full h-[310px] sm:h-[340px] flex items-center justify-center">
+                        <div class="sx-cad-stage w-full h-[310px] sm:h-[340px] flex items-center justify-center p-1">
                             <canvas id="canvasTopView" class="max-w-full max-h-full"></canvas>
                         </div>
                         <div class="w-full flex flex-wrap justify-between items-center text-[11px] text-slate-500 mt-1 px-1 gap-2">
@@ -667,10 +728,10 @@
 
                             <div id="container3DView" class="w-full h-[220px] sm:h-[240px] rounded-lg overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/80 border border-slate-200/80 relative cursor-grab active:cursor-grabbing select-none">
                                 <div class="absolute top-2 left-2 z-10 flex gap-1 bg-white/85 backdrop-blur-xs p-1 rounded-lg border border-slate-200/80 shadow-xs text-[10px] font-semibold text-slate-600">
-                                    <button type="button" onclick="set3DCameraPreset('iso')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" title="Изометрический 3D вид">3D</button>
-                                    <button type="button" onclick="set3DCameraPreset('front')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" title="Вид спереди (по длине)">Спереди</button>
-                                    <button type="button" onclick="set3DCameraPreset('side')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" title="Вид сбоку (по ширине)">Сбоку</button>
-                                    <button type="button" onclick="set3DCameraPreset('top')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" title="Вид сверху">Сверху</button>
+                                    <button type="button" onclick="set3DCameraPreset('iso')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="3D Изометрия" data-help="Возвращает стандартный объёмный ракурс паллеты.">3D</button>
+                                    <button type="button" onclick="set3DCameraPreset('front')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид спереди" data-help="Показывает паллету по длинной стороне.">Спереди</button>
+                                    <button type="button" onclick="set3DCameraPreset('side')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид сбоку" data-help="Показывает паллету по ширине.">Сбоку</button>
+                                    <button type="button" onclick="set3DCameraPreset('top')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид сверху" data-help="Показывает верхний ярус паллеты сверху.">Сверху</button>
                                 </div>
                                 <div class="absolute bottom-1.5 right-2 z-10 pointer-events-none text-[10px] text-slate-500 bg-white/75 px-1.5 py-0.5 rounded">
                                     ЛКМ: вращение • Колесо: зум
@@ -710,12 +771,12 @@
             </section>
 
             <!-- Планирование партии / Расчет под объем заказа -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <section id="sec-batch" class="sx-section-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
                     <div>
-                        <div class="flex items-center gap-2">
-                            <span class="w-2.5 h-6 bg-amber-500 rounded-full"></span>
-                            <h2 class="font-bold text-slate-800 text-base">Планирование партии / Расчет под объем заказа</h2>
+                        <div class="flex items-center gap-2.5">
+                            <span class="sx-section-marker"></span>
+                            <h2 class="font-bold text-slate-800 text-base">Планирование партии / Расчёт под объём заказа</h2>
                         </div>
                         <p class="text-xs text-slate-500 mt-0.5">Введите общий объем заказа клиента, чтобы узнать точное число рулонов, паллет и расход упаковки</p>
                     </div>
@@ -777,7 +838,7 @@
                             <div id="batchLastPalletSpecs" class="text-[11px] text-slate-500 mono">Вес: 0 кг | Выс: 0 мм</div>
                         </div>
 
-                        <div class="bg-slate-900 text-white rounded-xl p-3 flex flex-col justify-between">
+                        <div class="sx-kpi-hero bg-slate-900 text-white rounded-xl p-3 flex flex-col justify-between">
                             <span class="text-[11px] font-semibold uppercase text-slate-400">Вес партии БРУТТО</span>
                             <div class="my-1">
                                 <span id="batchTotalGrossKg" class="mono text-2xl font-extrabold text-amber-400">0</span>
@@ -789,10 +850,11 @@
                 </div>
             </section>
 
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-6 bg-emerald-600 rounded-full"></span>
+            <section id="sec-compare" class="sx-section-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <div class="flex items-center gap-2.5">
+                    <span class="sx-section-marker"></span>
                     <h2 class="font-bold text-slate-800 text-base">Сохранённые расчёты и сравнение</h2>
+                    <button type="button" class="sx-help-trigger" data-help-title="Общий прайс упаковки" data-help="Цены поддона, прокладки, стрейча и шпули общие для всех строк: при изменении прайса стоимость каждого сохранённого варианта пересчитывается сразу.">?</button>
                 </div>
                 <p class="text-xs text-slate-500 mt-1 max-w-4xl">Сохраните вариант с комментарием, затем смените укладку, паллету или упаковку и сохраните следующий. В таблице расход и стоимость упаковки партии. Цены общие: меняете прайс, и все строки пересчитываются по одним и тем же ценам.</p>
 
@@ -852,11 +914,11 @@
             </section>
 
             <!-- Схемы укладки -->
-            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <section id="sec-schemes" class="sx-section-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
                     <div>
-                        <div class="flex items-center gap-2">
-                            <span class="w-2.5 h-6 bg-blue-600 rounded-full"></span>
+                        <div class="flex items-center gap-2.5">
+                            <span class="sx-section-marker"></span>
                             <h2 class="font-bold text-slate-800 text-base">3. Варианты схем укладки на паллету</h2>
                         </div>
                         <p class="text-xs text-slate-500 mt-0.5">Нажмите на любую карточку схемы для принудительного выбора или добавьте свою собственную схему</p>
@@ -1012,7 +1074,7 @@
                         <span id="modalFreeSpaceInfo" class="mono text-[11px] font-bold"></span>
                     </div>
 
-                    <div class="flex-1 bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center p-3 min-h-[340px] relative">
+                    <div class="sx-cad-stage flex-1 bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center p-3 min-h-[340px] relative">
                         <canvas id="canvasModalEditor" width="520" height="360" class="cursor-grab active:cursor-grabbing max-w-full"></canvas>
                     </div>
 
@@ -1072,10 +1134,21 @@
             <div id="printComparison"></div>
         </section>
     </article>
+    <footer class="border-t py-4 mt-2" style="border-color: var(--sx-border-hairline);">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 text-xs" style="color: var(--sx-text-muted);">
+            <span class="mono">SHEPAX · rolls.shepax.ru</span>
+            <span>Разработал: Ощепков Дмитрий · Готэк-Полипак Арамиль</span>
+        </div>
+    </footer>
+
+    <div id="sx-help-popover" class="sx-help-popover" role="tooltip" hidden></div>
+    <div id="sxToast" class="sx-toast" role="status" aria-live="polite"></div>
+
     <script src="js/formulas.js"></script>
     <script src="js/pallet.js"></script>
     <script src="js/packing.js"></script>
     <script src="js/print.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/shepax-ui.js"></script>
 </body>
 </html>
