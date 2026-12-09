@@ -139,16 +139,51 @@ const PALLET_DIMENSIONS = {
     '1200x1200': { w: 1200, h: 1200, name: '1200 × 1200 мм (Квадрат)', defaultWeight: 27 }
 };
 
+function validateSavedScheme(scheme, ids) {
+    if (!scheme || typeof scheme !== 'object' || typeof scheme.id !== 'string'
+        || !/^custom_\d+$/.test(scheme.id) || ids.has(scheme.id)
+        || !Object.hasOwn(PALLET_DIMENSIONS, scheme.pallet)
+        || !Number.isFinite(scheme.maxDiam) || scheme.maxDiam <= 0
+        || !Array.isArray(scheme.points) || !scheme.points.length
+        || !scheme.points.every(p => p && Number.isFinite(p.nx) && Number.isFinite(p.ny))) {
+        return null;
+    }
+    const { id, pallet, maxDiam, points } = scheme;
+    return {
+        id, pallet, maxDiam,
+        title: typeof scheme.title === 'string' ? scheme.title : '',
+        subtitle: typeof scheme.subtitle === 'string' ? scheme.subtitle : '',
+        rollsCount: points.length,
+        shifted: scheme.shifted === true,
+        isStandard: false,
+        isCustom: true,
+        points: points.map(({ nx, ny }) => ({ nx, ny }))
+    };
+}
+
 function initSchemes() {
     const base = generatePreloadedSchemes();
-    let savedCustom = [];
+    state.schemes = base;
     try {
         const raw = localStorage.getItem('rollcalc_custom_schemes_v1');
-        if (raw) savedCustom = JSON.parse(raw);
-    } catch (e) {
-        console.warn('Ошибка чтения сохраненных схем:', e);
+        if (!raw) return;
+        const rows = JSON.parse(raw);
+        if (!Array.isArray(rows)) throw new TypeError('Expected an array of saved schemes');
+        const ids = new Set(base.map(scheme => scheme.id));
+        let skipped = 0;
+        for (const row of rows) {
+            const scheme = validateSavedScheme(row, ids);
+            if (!scheme) {
+                skipped++;
+                continue;
+            }
+            ids.add(scheme.id);
+            state.schemes.push(scheme);
+        }
+        if (skipped) console.warn('Пропущены повреждённые схемы паллетирования:', skipped);
+    } catch {
+        console.warn('Сохранённые схемы паллетирования не удалось прочитать.');
     }
-    state.schemes = [...base, ...savedCustom];
 }
 
 function saveCustomSchemesToStorage() {

@@ -55,13 +55,14 @@ function loadCalculator(root = path.join(__dirname, '../..')) {
         this.pallets = PALLET_DIMENSIONS;
         this.drawTop = drawTopViewCanvas;
         this.drawSide = drawSideViewCanvas;
+        this.drawSchemeCards = renderSchemeCards;
         drawTopViewCanvas = () => {};
         drawSideViewCanvas = () => {};
         renderSchemeCards = () => {};
     `, context);
     ready[0]();
     return {
-        calc: context, element, state: context.state, ui: window,
+        calc: context, element, state: context.state, ui: window, document,
         loadSummary() {
             document.readyState = 'complete';
             load('shepax-ui');

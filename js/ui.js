@@ -940,72 +940,76 @@ function generateSchemeCardSVG(scheme) {
     const oy = (vh - ph) / 2;
     const rPx = (scheme.maxDiam / 2) * scale;
 
-    const circlesSvg = scheme.points.map(pt => {
-        const cx = (ox + pt.nx * pw).toFixed(1);
-        const cy = (oy + pt.ny * ph).toFixed(1);
-        return `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, rPx - 0.6).toFixed(1)}" fill="#4472c4" stroke="#2f5597" stroke-width="1.2" />`;
-    }).join('');
-
-    return `
-        <svg viewBox="0 0 ${vw} ${vh}" class="w-full h-28 mx-auto block">
-            <rect x="${ox.toFixed(1)}" y="${oy.toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}"
-                  fill="#ffffff" stroke="#1f4e79" stroke-width="2.2" />
-            ${circlesSvg}
-        </svg>
-    `;
+    function svgNode(name, attributes) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+        return node;
+    }
+    const svg = svgNode('svg', { viewBox: '0 0 210 140', class: 'w-full h-28 mx-auto block' });
+    svg.append(svgNode('rect', {
+        x: ox.toFixed(1), y: oy.toFixed(1), width: pw.toFixed(1), height: ph.toFixed(1),
+        fill: '#ffffff', stroke: '#1f4e79', 'stroke-width': '2.2'
+    }));
+    for (const pt of scheme.points) {
+        svg.append(svgNode('circle', {
+            cx: (ox + pt.nx * pw).toFixed(1), cy: (oy + pt.ny * ph).toFixed(1),
+            r: Math.max(4, rPx - 0.6).toFixed(1), fill: '#4472c4', stroke: '#2f5597', 'stroke-width': '1.2'
+        }));
+    }
+    return svg;
 }
 
 function renderSchemeCards() {
     const container = document.getElementById('schemesGridContainer');
     if (!container) return;
 
-    const palletDim = PALLET_DIMENSIONS[state.palletType];
-    const filtered = state.schemes.filter(s => {
-        if (state.schemeFilter === 'standard') return s.isStandard;
-        if (state.schemeFilter === 'custom') return s.isCustom || !s.isStandard;
-        return true;
-    });
+    function element(tag, classes, text = '') {
+        const node = document.createElement(tag);
+        node.className = classes;
+        node.textContent = text;
+        return node;
+    }
 
-    container.innerHTML = filtered.map(scheme => {
-        const isActive = (state.orientation === 'vertical' && state.activeSchemeId === scheme.id);
+    const palletDim = PALLET_DIMENSIONS[state.palletType];
+    const cards = document.createDocumentFragment();
+    for (const scheme of state.schemes) {
+        if (state.schemeFilter === 'standard' && !scheme.isStandard) continue;
+        if (state.schemeFilter === 'custom' && !scheme.isCustom && scheme.isStandard) continue;
+        const isActive = state.orientation === 'vertical' && state.activeSchemeId === scheme.id;
         const layout = inspectVerticalLayout(scheme, palletDim, state.rollDiam, state.rollGap);
         const overlaps = layout.collisions.length > 0;
         const overhang = hasPalletOverhang(layout);
         const isFit = layout.points.length > 0 && !overlaps && !overhang;
-        const fitLabel = overlaps ? 'Пересечение · черновик' : overhang ? 'Свес' : isFit ? 'В габарите' : 'Нет схемы';
+        const fitLabel = overlaps ? 'пересечение / зазоры' : overhang ? 'свес' : isFit ? 'в норме' : 'нет схемы';
 
-        return `
-            <div onclick="manualSelectScheme('${scheme.id}')"
-                 class="scheme-card cursor-pointer rounded-xl border-2 p-3 flex flex-col justify-between bg-white relative ${isActive ? 'active' : 'border-slate-200 hover:border-blue-300'}">
-                ${scheme.isCustom ? `
-                    <button type="button" onclick="deleteCustomScheme(event, '${scheme.id}')"
-                            title="Удалить схему"
-                            class="absolute top-2 right-2 w-6 h-6 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center text-xs font-bold">
-                        ×
-                    </button>
-                ` : ''}
-                <div class="text-center mb-1.5">
-                    <div class="text-xs text-slate-700 font-medium leading-tight">
-                        Диаметр до <strong class="font-extrabold text-slate-900">${scheme.maxDiam} мм</strong>
-                    </div>
-                    <div class="text-xs font-extrabold text-slate-900 leading-tight mt-0.5">
-                        ${scheme.points.length} ${pluralizeRolls(scheme.points.length)} <span class="font-normal text-slate-600">${scheme.shifted ? 'со смещением' : 'без смещения'}</span>
-                    </div>
-                </div>
-
-                <div class="my-1 bg-slate-50/70 rounded-lg py-1">
-                    ${generateSchemeCardSVG(scheme)}
-                </div>
-
-                <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="mono font-medium text-slate-500">${scheme.pallet || '1200×800'}</span>
-                    <span class="px-1.5 py-0.5 rounded font-semibold ${isFit ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-                        ${fitLabel}
-                    </span>
-                </div>
-            </div>
-        `;
-    }).join('');
+        const card = element('div', 'scheme-card cursor-pointer rounded-xl border-2 p-3 flex flex-col justify-between bg-white relative '
+            + (isActive ? 'active' : 'border-slate-200 hover:border-blue-300'));
+        card.addEventListener('click', () => manualSelectScheme(scheme.id));
+        if (scheme.isCustom) {
+            const remove = element('button', 'absolute top-2 right-2 w-6 h-6 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center text-xs font-bold', '×');
+            remove.type = 'button';
+            remove.title = 'Удалить схему';
+            remove.addEventListener('click', event => deleteCustomScheme(event, scheme.id));
+            card.append(remove);
+        }
+        const heading = element('div', 'text-center mb-1.5');
+        const diameter = element('div', 'text-xs text-slate-700 font-medium leading-tight', 'Диаметр до ');
+        diameter.append(element('strong', 'font-extrabold text-slate-900', `${scheme.maxDiam} мм`));
+        const count = scheme.points.length;
+        const rolls = element('div', 'text-xs font-extrabold text-slate-900 leading-tight mt-0.5', `${count} ${pluralizeRolls(count)} `);
+        rolls.append(element('span', 'font-normal text-slate-600', scheme.shifted ? 'с смещением' : 'без смещения'));
+        heading.append(diameter, rolls);
+        const preview = element('div', 'my-1 bg-slate-50/70 rounded-lg py-1');
+        preview.append(generateSchemeCardSVG(scheme));
+        const footer = element('div', 'mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]');
+        footer.append(
+            element('span', 'mono font-medium text-slate-500', scheme.pallet || '1200×800'),
+            element('span', 'px-1.5 py-0.5 rounded font-semibold ' + (isFit ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'), fitLabel)
+        );
+        card.append(heading, preview, footer);
+        cards.append(card);
+    }
+    container.replaceChildren(cards);
 }
 
 function pluralizeRolls(n) {
