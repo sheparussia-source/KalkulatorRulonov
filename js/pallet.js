@@ -142,7 +142,7 @@ const PALLET_DIMENSIONS = {
 function validateSavedScheme(scheme, ids) {
     if (!scheme || typeof scheme !== 'object' || typeof scheme.id !== 'string'
         || !/^custom_\d+$/.test(scheme.id) || ids.has(scheme.id)
-        || !Object.hasOwn(PALLET_DIMENSIONS, scheme.pallet)
+        || typeof scheme.pallet !== 'string' || !Object.hasOwn(PALLET_DIMENSIONS, scheme.pallet)
         || !Number.isFinite(scheme.maxDiam) || scheme.maxDiam <= 0
         || !Array.isArray(scheme.points) || !scheme.points.length
         || !scheme.points.every(p => p && Number.isFinite(p.nx) && Number.isFinite(p.ny))) {

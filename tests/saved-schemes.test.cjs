@@ -18,7 +18,8 @@ test('corrupt local storage and invalid rows leave the preloaded schemes usable'
         assert.equal(state.schemes.length, initial);
     }
     const rows = [null, { ...scheme, id: 'std_3' }, { ...scheme, points: [null] },
-        { ...scheme, pallet: 'unknown-pallet' }, { ...scheme, maxDiam: '400' }, scheme, scheme];
+        { ...scheme, pallet: 'unknown-pallet' }, { ...scheme, pallet: ['1200x800'] },
+        { ...scheme, pallet: { toString: null } }, { ...scheme, maxDiam: '400' }, scheme, scheme];
     ui.localStorage.setItem(key, JSON.stringify(rows));
     calc.initSchemes();
     assert.equal(state.schemes.length, initial + 1);
