@@ -13,8 +13,8 @@
             }
         } catch (_) {}
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="lib/tailwind-3.4.17.css">
+    <script src="lib/three.min.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body class="min-h-screen flex flex-col">
@@ -22,8 +22,14 @@
     <!-- Верхняя панель навигации SHEPAX -->
     <header class="sx-header sticky top-0 z-30">
         <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
-                <div class="flex items-center gap-3 min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                <button type="button" id="btnBackToPortal" class="sx-portal-back" aria-disabled="true" data-portal-url="" data-planned-url="https://shepax.ru" data-help-title="Портал SHEPAX (shepax.ru)" data-help="Навигация возврата на главный портал SHEPAX подготовлена и будет активирована после развёртывания shepax.ru. Сейчас внешний переход отключён.">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M19 12H5M12 19l-7-7 7-7"></path>
+                    </svg>
+                    <span>Портал</span>
+                </button>
+                <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-[9px] flex items-center justify-center shrink-0" aria-hidden="true">
                         <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <rect x="1" y="1" width="34" height="34" rx="9" fill="var(--sx-mark-bg)" stroke="var(--sx-mark-border)" stroke-width="1.3"/>
@@ -38,7 +44,7 @@
                             <span style="color: var(--sx-border-strong);" aria-hidden="true">·</span>
                             <h1 class="text-base sm:text-lg font-bold tracking-tight" style="color: var(--sx-text-primary);">Калькулятор рулонов</h1>
                         </div>
-                        <p class="text-[11px] sm:text-xs" style="color: var(--sx-text-muted);">Площадь, метраж, вес рулонов, оттиски и схемы паллетирования</p>
+                        <p class="sx-header-sub text-[12px] hidden sm:block" style="color: var(--sx-text-muted);">Площадь, метраж, вес рулонов, оттиски и схемы паллетирования</p>
                     </div>
                 </div>
                 <p class="text-[11px] leading-snug font-normal max-w-[19rem] pl-3 border-l hidden xl:block" style="color: var(--sx-text-muted); border-color: var(--sx-border-hairline);">Разработал: Ощепков Дмитрий, специально для площадки Готэк-Полипак Арамиль</p>
@@ -65,15 +71,15 @@
                     </svg>
                     <span class="hidden sm:inline">Сброс</span>
                 </button>
-                <button type="button" id="btnThemeToggle" class="sx-btn" aria-pressed="false" aria-label="Переключить на тёмную тему" data-help-title="Тема интерфейса" data-help="Переключает светлую и тёмную тему SHEPAX. 2D-чертёж и печать всегда сохраняют высокий светлый контраст.">
-                    <svg class="sx-ico-sun w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <button type="button" id="btnThemeToggle" class="sx-btn sx-theme-toggle" aria-pressed="false" aria-label="Переключить на тёмную тему" data-help-title="Тема интерфейса" data-help="Переключает светлую и тёмную тему SHEPAX. 2D-чертёж и печать всегда сохраняют высокий светлый контраст.">
+                    <svg class="sx-ico-sun w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="4"></circle>
                         <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
                     </svg>
-                    <svg class="sx-ico-moon w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg class="sx-ico-moon w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
                     </svg>
-                    <span class="sx-theme-label hidden sm:inline">Светлая</span>
+                    <span class="sx-theme-label hidden sm:inline">Тёмная</span>
                 </button>
             </div>
         </div>
@@ -91,10 +97,10 @@
                 <a class="sx-quick-link" href="#sec-schemes">3. Схемы</a>
             </nav>
             <div class="sx-quick-metrics" aria-label="Текущие итоги расчёта">
-                <span class="sx-qchip"><span>Рулон:</span> <strong id="qbRollSpec">Ø 235 · 500 мм</strong></span>
+                <span class="sx-qchip sx-qchip-secondary"><span>Рулон:</span> <strong id="qbRollSpec">Ø 235 · 500 мм</strong></span>
                 <span class="sx-qchip"><strong id="qbRollMetrics">734,520 м · 367.3 м²</strong></span>
                 <span class="sx-qchip sx-qchip-accent"><span>Паллета:</span> <strong id="qbPalletSummary">36 шт · 661 кг</strong></span>
-                <span class="sx-qchip"><span>Партия:</span> <strong id="qbBatchPallets">5 палл.</strong></span>
+                <span class="sx-qchip sx-qchip-secondary"><span>Партия:</span> <strong id="qbBatchPallets">5 палл.</strong></span>
             </div>
         </div>
     </div>

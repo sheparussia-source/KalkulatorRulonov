@@ -2,10 +2,12 @@
  * SHEPAX UI & Ergonomics Layer for KalkulatorRulonov (design/shepax)
  * Strictly isolated from mathematical formulas, pallet geometry, packing cost, and print logic.
  * Features:
- * - Light / Dark theme switcher with separate localStorage key ('shepax_rolls_theme', default 'light')
+ * - Unified Light / Dark theme switcher matching SHEPAX-Portal (shows target theme + icon,
+ *   separate localStorage key 'shepax_rolls_theme', default 'light')
  * - Unified accessible help popovers ([data-help-title], hover/focus/tap/Escape, viewport clamping)
  * - Live sticky summary strip mirroring rendered KPI values + quick section anchors
- * - One-click copy of structured calculation summary + toast feedback
+ * - Reliable summary copy with explicit error handling on clipboard permission denial
+ * - Prepared (inactive) back-to-portal control for future shepax.ru deployment
  * - Escape key handler for #customSchemeModal
  */
 (function () {
@@ -28,6 +30,10 @@
     } catch (_) {}
   }
 
+  /* Matches SHEPAX-Portal ConceptB31 convention:
+   * - Dark active  -> button displays Sun icon + "Светлая" (target theme)
+   * - Light active -> button displays Moon icon + "Тёмная" (target theme)
+   */
   function applyTheme(theme, persist) {
     var normalized = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', normalized);
@@ -41,19 +47,21 @@
         isDark ? 'Переключить на светлую тему' : 'Переключить на тёмную тему'
       );
       var lbl = btn.querySelector('.sx-theme-label');
-      if (lbl) lbl.textContent = isDark ? 'Тёмная' : 'Светлая';
+      if (lbl) lbl.textContent = isDark ? 'Светлая' : 'Тёмная';
     }
   }
 
-  function showToast(msg) {
+  function showToast(msg, isError) {
     var el = document.getElementById('sxToast');
     if (!el) return;
     el.textContent = msg;
+    el.classList.toggle('is-error', Boolean(isError));
+    el.setAttribute('role', isError ? 'alert' : 'status');
     el.classList.add('is-visible');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       el.classList.remove('is-visible');
-    }, 2200);
+    }, isError ? 3400 : 2200);
   }
 
   function textOf(id) {
@@ -87,7 +95,7 @@
     set('qbBatchPallets', batchPallets + ' палл.');
   }
 
-  function copySummary() {
+  function buildSummaryText() {
     var lines = [
       'SHEPAX · Калькулятор рулонов',
       'Рулон: Ø ' + valOf('inputRollDiam') + ' мм | Ширина ' + valOf('inputWidth') + ' мм | Толщина ' + valOf('inputThickness') + ' мкм (' + textOf('lblEffectiveThickness') + ')',
@@ -95,33 +103,49 @@
       'Паллета: ' + textOf('lblCanvasPalletDim') + ' | ' + textOf('badgeActiveSchemeName') + ' | ' + textOf('resTotalRolls') + ' шт (' + textOf('resRollsBreakdown') + ') | Брутто: ' + textOf('resPalletGrossWeight') + ' кг | ' + textOf('lblTotalPalletHeight'),
       'Партия: ' + textOf('batchTotalRolls') + ' рул. | ' + textOf('batchTotalPallets') + ' палл. (' + textOf('batchFullPalletsBreakdown') + ') | Вес брутто: ' + textOf('batchTotalGrossKg') + ' кг'
     ];
-    var text = lines.join('\n');
-
-    var done = function () {
-      showToast('Сводка расчёта скопирована');
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done).catch(function () {
-        fallbackCopy(text, done);
-      });
-    } else {
-      fallbackCopy(text, done);
-    }
+    return lines.join('\n');
   }
 
-  function fallbackCopy(text, cb) {
+  function fallbackCopy(text) {
+    var ta = null;
     try {
-      var ta = document.createElement('textarea');
+      ta = document.createElement('textarea');
       ta.value = text;
       ta.setAttribute('readonly', '');
       ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
+      ta.focus();
       ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      cb();
-    } catch (_) {}
+      ta.setSelectionRange(0, text.length);
+      var ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+      return Boolean(ok);
+    } catch (_) {
+      return false;
+    } finally {
+      if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+    }
+  }
+
+  function copySummary() {
+    var text = buildSummaryText();
+    var onSuccess = function () {
+      showToast('Сводка расчёта скопирована', false);
+      return true;
+    };
+    var onFailure = function () {
+      showToast('Не удалось скопировать: доступ к буферу обмена запрещён', true);
+      return false;
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).then(onSuccess, function () {
+        return fallbackCopy(text) ? onSuccess() : onFailure();
+      });
+    }
+    return Promise.resolve(fallbackCopy(text) ? onSuccess() : onFailure());
   }
 
   /* Unified Accessible Help Popovers */
@@ -255,7 +279,23 @@
     }
 
     var copyBtn = document.getElementById('btnCopySummary');
-    if (copyBtn) copyBtn.addEventListener('click', copySummary);
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        copySummary();
+      });
+    }
+
+    /* Prepared back-to-portal button: does NOT navigate until portal URL is activated */
+    var portalBtn = document.getElementById('btnBackToPortal');
+    if (portalBtn) {
+      portalBtn.addEventListener('click', function (ev) {
+        var activeUrl = portalBtn.getAttribute('data-portal-url');
+        if (!activeUrl) {
+          ev.preventDefault();
+          showToast('Переход на главный портал SHEPAX (shepax.ru) будет активирован после развёртывания', false);
+        }
+      });
+    }
 
     /* Escape closes custom scheme modal cleanly */
     document.addEventListener('keydown', function (ev) {
@@ -282,6 +322,11 @@
 
     initHelpPopovers();
   }
+
+  window.SHEPAX_ROLLS_UI = {
+    buildSummaryText: buildSummaryText,
+    copySummary: copySummary,
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
