@@ -69,16 +69,24 @@ function buildDiameterScaleTicks() {
     container.dataset.diameterMin = String(min);
     const span = MAX_ROLL_DIAMETER - min;
     const ticks = [{ value: min, label: min + ' мм' }, ...DIAM_SCALE_TICKS.filter(tick => tick.value - min >= 50)];
-    container.innerHTML = ticks.map(tick => {
-        const pct = (tick.value - min) / span * 100;
-        return `
-            <div class="diam-tick-item" data-tick-value="${tick.value}" style="left: ${pct.toFixed(4)}%;"
-                 onclick="setQuickDiam(${tick.value})" title="Установить диаметр ${tick.value} мм">
-                <span class="diam-tick-mark"></span>
-                <span class="diam-tick-label mono">${tick.label}</span>
-            </div>
-        `;
-    }).join('');
+    const elements = [];
+    for (const tick of ticks) {
+        const item = document.createElement('div');
+        item.className = 'diam-tick-item';
+        item.dataset.tickValue = tick.value;
+        item.style.left = ((tick.value - min) / span * 100).toFixed(4) + '%';
+        item.title = 'Установить диаметр ' + tick.value + ' мм';
+        item.addEventListener('click', () => setQuickDiam(tick.value));
+
+        const mark = document.createElement('span');
+        mark.className = 'diam-tick-mark';
+        const label = document.createElement('span');
+        label.className = 'diam-tick-label mono';
+        label.textContent = tick.label;
+        item.append(mark, label);
+        elements.push(item);
+    }
+    container.replaceChildren(...elements);
     layoutDiameterScaleTicks();
 }
 

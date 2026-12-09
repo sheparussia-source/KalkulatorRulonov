@@ -6,13 +6,7 @@
     <meta name="description" content="SHEPAX — инженерный калькулятор площади, метража, веса рулонов, оттисков и схем паллетирования.">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <title>SHEPAX · Калькулятор рулонов</title>
-    <script>
-        try {
-            if (window.localStorage.getItem('shepax_rolls_theme') === 'dark') {
-                document.documentElement.setAttribute('data-theme', 'dark');
-            }
-        } catch (_) {}
-    </script>
+    <script src="js/theme-bootstrap.js"></script>
     <link rel="stylesheet" href="lib/tailwind-3.4.17.css">
     <script src="lib/three.min.js"></script>
     <link rel="stylesheet" href="styles.css">
@@ -64,7 +58,7 @@
                     </svg>
                     <span class="hidden sm:inline">Сводка</span>
                 </button>
-                <button type="button" id="btnPrintPdf" onclick="printCalculationCard()" class="sx-btn" data-help-title="Печать / PDF" data-help="Формирует чистую светлую карточку расчёта рулона, паллеты и таблицы сравнения упаковки для печати или сохранения в PDF.">PDF</button>
+                <button type="button" id="btnPrintPdf" data-sx-action="1" class="sx-btn" data-help-title="Печать / PDF" data-help="Формирует чистую светлую карточку расчёта рулона, паллеты и таблицы сравнения упаковки для печати или сохранения в PDF.">PDF</button>
                 <button type="button" id="btnResetDefaults" class="sx-btn" data-help-title="Сброс параметров" data-help="Возвращает все параметры рулона, паллеты и партии к исходным значениям по умолчанию.">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -158,11 +152,11 @@
                         <div class="flex items-center justify-between gap-1 flex-wrap">
                             <span class="text-[11px] text-slate-500 font-medium">Быстрый метраж:</span>
                             <div class="flex gap-1 flex-wrap">
-                                <button type="button" onclick="setQuickLength(500)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">500 м</button>
-                                <button type="button" onclick="setQuickLength(1000)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">1000 м</button>
-                                <button type="button" onclick="setQuickLength(1500)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">1500 м</button>
-                                <button type="button" onclick="setQuickLength(2000)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">2000 м</button>
-                                <button type="button" onclick="setQuickLength(3000)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">3000 м</button>
+                                <button type="button" data-sx-action="2" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">500 м</button>
+                                <button type="button" data-sx-action="3" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">1000 м</button>
+                                <button type="button" data-sx-action="4" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">1500 м</button>
+                                <button type="button" data-sx-action="5" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">2000 м</button>
+                                <button type="button" data-sx-action="6" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-500 hover:text-blue-600 font-medium text-slate-600 cursor-pointer">3000 м</button>
                             </div>
                         </div>
 
@@ -188,11 +182,11 @@
                                 <button type="button" class="sx-help-trigger" data-help-title="Режим пересчёта" data-help="«Менять Ø рулона» фиксирует заданный метраж и пересчитывает диаметр D. «Менять метраж» фиксирует диаметр D и пересчитывает длину намотки.">?</button>
                             </span>
                             <div class="inline-flex rounded-lg bg-white p-0.5 border border-blue-200 shrink-0">
-                                <button type="button" id="btnLockLength" onclick="setCalcLockMode('length')"
+                                <button type="button" id="btnLockLength" data-sx-action="7"
                                     class="px-2 py-0.5 rounded-md font-semibold bg-blue-600 text-white transition cursor-pointer" data-help-title="Фиксация метража" data-help="Сохраняет точный метраж намотки и пересчитывает внешний диаметр D.">
                                     Менять Ø рулона
                                 </button>
-                                <button type="button" id="btnLockDiam" onclick="setCalcLockMode('diam')"
+                                <button type="button" id="btnLockDiam" data-sx-action="8"
                                     class="px-2 py-0.5 rounded-md font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer" data-help-title="Фиксация диаметра" data-help="Сохраняет внешний диаметр D и пересчитывает метраж рулона.">
                                     Менять метраж
                                 </button>
@@ -204,7 +198,7 @@
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Выбор шпули (внутренний Ø)</label>
                         <div class="grid grid-cols-2 gap-2.5">
-                            <button type="button" id="btnCore76" onclick="selectCore(76)"
+                            <button type="button" id="btnCore76" data-sx-action="9"
                                 class="flex items-center justify-between p-3 rounded-xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer">
                                 <div>
                                     <div class="font-bold text-sm text-slate-900">76 мм (3")</div>
@@ -213,7 +207,7 @@
                                 <div class="w-7 h-7 rounded-full border-4 border-blue-600 bg-white flex items-center justify-center text-[10px] font-bold mono text-blue-700">76</div>
                             </button>
 
-                            <button type="button" id="btnCore152" onclick="selectCore(152)"
+                            <button type="button" id="btnCore152" data-sx-action="10"
                                 class="flex items-center justify-between p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
                                 <div>
                                     <div class="font-bold text-sm text-slate-900">152 мм (6")</div>
@@ -259,11 +253,11 @@
                                 <span class="text-xs font-semibold text-slate-500">мкм</span>
                             </div>
                             <div class="flex gap-1 mt-2 flex-wrap">
-                                <button type="button" onclick="setThickness(20)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">20</button>
-                                <button type="button" onclick="setThickness(30)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">30</button>
-                                <button type="button" onclick="setThickness(50)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">50</button>
-                                <button type="button" onclick="setThickness(80)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">80</button>
-                                <button type="button" onclick="setThickness(100)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">100</button>
+                                <button type="button" data-sx-action="11" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">20</button>
+                                <button type="button" data-sx-action="12" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">30</button>
+                                <button type="button" data-sx-action="13" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">50</button>
+                                <button type="button" data-sx-action="14" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">80</button>
+                                <button type="button" data-sx-action="15" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">100</button>
                             </div>
                         </div>
 
@@ -275,10 +269,10 @@
                                 <span class="text-xs font-semibold text-slate-500">мм</span>
                             </div>
                             <div class="flex gap-1 mt-2 flex-wrap">
-                                <button type="button" onclick="setWidth(250)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">250</button>
-                                <button type="button" onclick="setWidth(400)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">400</button>
-                                <button type="button" onclick="setWidth(500)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">500</button>
-                                <button type="button" onclick="setWidth(1000)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">1000</button>
+                                <button type="button" data-sx-action="16" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">250</button>
+                                <button type="button" data-sx-action="17" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">400</button>
+                                <button type="button" data-sx-action="18" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">500</button>
+                                <button type="button" data-sx-action="19" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-blue-400 text-slate-600 cursor-pointer">1000</button>
                             </div>
                         </div>
                     </div>
@@ -300,13 +294,13 @@
                         <div class="flex items-center justify-between gap-1 flex-wrap">
                             <span class="text-[11px] text-slate-500 font-medium">Быстрый шаг:</span>
                             <div class="flex gap-1 flex-wrap">
-                                <button type="button" onclick="setPrintStep(0)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">Без</button>
-                                <button type="button" onclick="setPrintStep(150)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">150</button>
-                                <button type="button" onclick="setPrintStep(200)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">200</button>
-                                <button type="button" onclick="setPrintStep(250)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">250</button>
-                                <button type="button" onclick="setPrintStep(300)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">300</button>
-                                <button type="button" onclick="setPrintStep(400)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">400</button>
-                                <button type="button" onclick="setPrintStep(500)" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">500</button>
+                                <button type="button" data-sx-action="20" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">Без</button>
+                                <button type="button" data-sx-action="21" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">150</button>
+                                <button type="button" data-sx-action="22" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">200</button>
+                                <button type="button" data-sx-action="23" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">250</button>
+                                <button type="button" data-sx-action="24" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">300</button>
+                                <button type="button" data-sx-action="25" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">400</button>
+                                <button type="button" data-sx-action="26" class="text-[11px] px-1.5 py-0.5 bg-white border border-slate-200 rounded hover:border-sky-500 hover:text-sky-700 text-slate-600 cursor-pointer">500</button>
                             </div>
                         </div>
 
@@ -316,18 +310,18 @@
                                 <button type="button" class="sx-help-trigger" data-help-title="Оттиски и ручьи" data-help="Количество целых штук в рулоне считается как floor(длина в мм / шаг в мм) × число ручьёв. Остаток менее одного шага показан в мм.">?</button>
                             </div>
                             <div id="streamButtons" class="grid grid-cols-6 sm:grid-cols-12 gap-1">
-                                <button type="button" id="btnStreams_1" onclick="selectPrintStreams(1)" class="py-0.5 rounded font-semibold bg-sky-600 text-white text-[11px] cursor-pointer">1</button>
-                                <button type="button" id="btnStreams_2" onclick="selectPrintStreams(2)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">2</button>
-                                <button type="button" id="btnStreams_3" onclick="selectPrintStreams(3)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">3</button>
-                                <button type="button" id="btnStreams_4" onclick="selectPrintStreams(4)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">4</button>
-                                <button type="button" id="btnStreams_5" onclick="selectPrintStreams(5)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">5</button>
-                                <button type="button" id="btnStreams_6" onclick="selectPrintStreams(6)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">6</button>
-                                <button type="button" id="btnStreams_7" onclick="selectPrintStreams(7)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">7</button>
-                                <button type="button" id="btnStreams_8" onclick="selectPrintStreams(8)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">8</button>
-                                <button type="button" id="btnStreams_9" onclick="selectPrintStreams(9)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">9</button>
-                                <button type="button" id="btnStreams_10" onclick="selectPrintStreams(10)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">10</button>
-                                <button type="button" id="btnStreams_11" onclick="selectPrintStreams(11)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">11</button>
-                                <button type="button" id="btnStreams_12" onclick="selectPrintStreams(12)" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">12</button>
+                                <button type="button" id="btnStreams_1" data-sx-action="27" class="py-0.5 rounded font-semibold bg-sky-600 text-white text-[11px] cursor-pointer">1</button>
+                                <button type="button" id="btnStreams_2" data-sx-action="28" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">2</button>
+                                <button type="button" id="btnStreams_3" data-sx-action="29" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">3</button>
+                                <button type="button" id="btnStreams_4" data-sx-action="30" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">4</button>
+                                <button type="button" id="btnStreams_5" data-sx-action="31" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">5</button>
+                                <button type="button" id="btnStreams_6" data-sx-action="32" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">6</button>
+                                <button type="button" id="btnStreams_7" data-sx-action="33" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">7</button>
+                                <button type="button" id="btnStreams_8" data-sx-action="34" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">8</button>
+                                <button type="button" id="btnStreams_9" data-sx-action="35" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">9</button>
+                                <button type="button" id="btnStreams_10" data-sx-action="36" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">10</button>
+                                <button type="button" id="btnStreams_11" data-sx-action="37" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">11</button>
+                                <button type="button" id="btnStreams_12" data-sx-action="38" class="py-0.5 rounded font-medium text-slate-600 hover:text-slate-900 text-[11px] cursor-pointer">12</button>
                             </div>
                         </div>
                         <p id="resPiecesInRoll" hidden class="text-[11px] text-slate-700"></p>
@@ -340,17 +334,17 @@
                             <span id="lblEffectiveThickness" class="mono text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">В витке: 50 мкм</span>
                         </div>
                         <div class="grid grid-cols-3 gap-1.5">
-                            <button type="button" id="btnLayers_1" onclick="selectWindingLayers(1)"
+                            <button type="button" id="btnLayers_1" data-sx-action="39"
                                 class="p-2 rounded-lg border-2 border-blue-600 bg-blue-50/70 text-center transition cursor-pointer">
                                 <div class="font-bold text-xs text-slate-900">Полотно</div>
                                 <div class="text-[10px] text-slate-500">1 слой</div>
                             </button>
-                            <button type="button" id="btnLayers_2" onclick="selectWindingLayers(2)"
+                            <button type="button" id="btnLayers_2" data-sx-action="40"
                                 class="p-2 rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-center transition cursor-pointer">
                                 <div class="font-bold text-xs text-slate-900">Рукав / П-рукав</div>
                                 <div class="text-[10px] text-slate-500">2 слоя (×2 толщ.)</div>
                             </button>
-                            <button type="button" id="btnLayers_4" onclick="selectWindingLayers(4)"
+                            <button type="button" id="btnLayers_4" data-sx-action="41"
                                 class="p-2 rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-center transition cursor-pointer">
                                 <div class="font-bold text-xs text-slate-900">С фальцами</div>
                                 <div class="text-[10px] text-slate-500">4 слоя (×4 толщ.)</div>
@@ -400,17 +394,17 @@
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Размер паллеты (мм)</label>
                         <div class="grid grid-cols-3 gap-2">
-                            <button type="button" id="btnPallet_1200x800" onclick="selectPallet('1200x800')"
+                            <button type="button" id="btnPallet_1200x800" data-sx-action="42"
                                 class="pallet-btn p-2.5 rounded-xl border-2 border-blue-600 bg-blue-50/70 text-center transition cursor-pointer">
                                 <div class="mono font-bold text-xs sm:text-sm text-slate-900">1200×800</div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">EUR • 22 кг</div>
                             </button>
-                            <button type="button" id="btnPallet_1100x1200" onclick="selectPallet('1100x1200')"
+                            <button type="button" id="btnPallet_1100x1200" data-sx-action="43"
                                 class="pallet-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-center transition cursor-pointer">
                                 <div class="mono font-bold text-xs sm:text-sm text-slate-900">1100×1200</div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">FIN/IND • 25 кг</div>
                             </button>
-                            <button type="button" id="btnPallet_1200x1200" onclick="selectPallet('1200x1200')"
+                            <button type="button" id="btnPallet_1200x1200" data-sx-action="44"
                                 class="pallet-btn p-2.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-center transition cursor-pointer">
                                 <div class="mono font-bold text-xs sm:text-sm text-slate-900">1200×1200</div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">Квадрат • 27 кг</div>
@@ -422,7 +416,7 @@
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Вариант укладки рулонов</label>
                         <div class="grid grid-cols-2 gap-2.5">
-                            <button type="button" id="btnOrient_vertical" onclick="selectOrientation('vertical')"
+                            <button type="button" id="btnOrient_vertical" data-sx-action="45"
                                 class="p-3 rounded-xl border-2 border-blue-600 bg-blue-50/70 text-left flex items-center gap-2.5 transition cursor-pointer">
                                 <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -436,7 +430,7 @@
                                 </div>
                             </button>
 
-                            <button type="button" id="btnOrient_horizontal" onclick="selectOrientation('horizontal')"
+                            <button type="button" id="btnOrient_horizontal" data-sx-action="46"
                                 class="p-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-left flex items-center gap-2.5 transition cursor-pointer">
                                 <div class="w-9 h-9 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -491,11 +485,11 @@
                         <div class="flex items-center justify-between gap-1 mt-1.5 flex-wrap">
                             <span class="text-[11px] text-slate-400">Быстрый выбор зазора:</span>
                             <div class="flex gap-1">
-                                <button type="button" onclick="setRollGap(0)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">0 мм (вплотную)</button>
-                                <button type="button" onclick="setRollGap(5)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">5</button>
-                                <button type="button" onclick="setRollGap(10)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">10</button>
-                                <button type="button" onclick="setRollGap(15)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">15</button>
-                                <button type="button" onclick="setRollGap(20)" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">20</button>
+                                <button type="button" data-sx-action="47" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">0 мм (вплотную)</button>
+                                <button type="button" data-sx-action="48" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">5</button>
+                                <button type="button" data-sx-action="49" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">10</button>
+                                <button type="button" data-sx-action="50" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">15</button>
+                                <button type="button" data-sx-action="51" class="text-[11px] px-2 py-0.5 bg-white border border-slate-200 rounded hover:border-indigo-400 text-slate-600 cursor-pointer">20</button>
                             </div>
                         </div>
                     </div>
@@ -505,10 +499,10 @@
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60">
                             <label for="inputTiers" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Ярусов по высоте</label>
                             <div class="flex items-center gap-1">
-                                <button type="button" onclick="changeTiers(-1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer">-</button>
+                                <button type="button" data-sx-action="52" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer">-</button>
                                 <input type="text" inputmode="numeric" id="inputTiers" min="1" step="1" value="3"
                                     class="mono w-full text-center font-bold text-slate-900 bg-white border border-slate-300 rounded-lg py-1 text-sm">
-                                <button type="button" onclick="changeTiers(1)" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer">+</button>
+                                <button type="button" data-sx-action="53" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 cursor-pointer">+</button>
                             </div>
                         </div>
 
@@ -529,7 +523,7 @@
                                 <span class="text-xs font-bold uppercase tracking-wider text-indigo-950 block">Лимиты паллеты (Склад / Фура)</span>
                                 <span class="text-[10px] text-slate-500">Контроль перегруза и высоты стеллажа/ворот</span>
                             </div>
-                            <button type="button" onclick="autoFitTiersToLimits()"
+                            <button type="button" data-sx-action="54"
                                 class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-2xs transition cursor-pointer shrink-0"
                                 data-help-title="Подбор ярусов под лимит" data-help="Автоматически выставляет максимальное число ярусов, не превышающее заданный предел высоты (мм) и веса брутто (кг).">
                                 Макс. ярусов под лимит
@@ -687,7 +681,7 @@
                             <input type="checkbox" id="chkAutoScheme" checked class="rounded text-blue-600 focus:ring-blue-500">
                             <span>Автоподбор схемы по Ø</span>
                         </label>
-                        <button type="button" id="btnEditCurrentPositions" onclick="openCustomModalFromCurrent()"
+                        <button type="button" id="btnEditCurrentPositions" data-sx-action="55"
                             class="text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition cursor-pointer">
                             Изменить / Сдвинуть рулоны
                         </button>
@@ -702,7 +696,7 @@
                         </svg>
                         <span id="overhangWarningText">Внимание: текущий диаметр превышает рекомендуемый для выбранной схемы или выступает за край паллеты.</span>
                     </div>
-                    <button type="button" id="btnPickOptimalScheme" onclick="triggerOptimalScheme()" class="shrink-0 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-semibold rounded-lg shadow-xs transition cursor-pointer">
+                    <button type="button" id="btnPickOptimalScheme" data-sx-action="56" class="shrink-0 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-semibold rounded-lg shadow-xs transition cursor-pointer">
                         Подобрать оптимальную
                     </button>
                 </div>
@@ -742,10 +736,10 @@
 
                             <div id="container3DView" class="w-full h-[220px] sm:h-[240px] rounded-lg overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/80 border border-slate-200/80 relative cursor-grab active:cursor-grabbing select-none">
                                 <div class="absolute top-2 left-2 z-10 flex gap-1 bg-white/85 backdrop-blur-xs p-1 rounded-lg border border-slate-200/80 shadow-xs text-[10px] font-semibold text-slate-600">
-                                    <button type="button" onclick="set3DCameraPreset('iso')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="3D Изометрия" data-help="Возвращает стандартный объёмный ракурс паллеты.">3D</button>
-                                    <button type="button" onclick="set3DCameraPreset('front')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид спереди" data-help="Показывает паллету по длинной стороне.">Спереди</button>
-                                    <button type="button" onclick="set3DCameraPreset('side')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид сбоку" data-help="Показывает паллету по ширине.">Сбоку</button>
-                                    <button type="button" onclick="set3DCameraPreset('top')" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид сверху" data-help="Показывает верхний ярус паллеты сверху.">Сверху</button>
+                                    <button type="button" data-sx-action="57" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="3D Изометрия" data-help="Возвращает стандартный объёмный ракурс паллеты.">3D</button>
+                                    <button type="button" data-sx-action="58" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид спереди" data-help="Показывает паллету по длинной стороне.">Спереди</button>
+                                    <button type="button" data-sx-action="59" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид сбоку" data-help="Показывает паллету по ширине.">Сбоку</button>
+                                    <button type="button" data-sx-action="60" class="px-1.5 py-0.5 rounded hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer" data-help-title="Вид сверху" data-help="Показывает верхний ярус паллеты сверху.">Сверху</button>
                                 </div>
                                 <div class="absolute bottom-1.5 right-2 z-10 pointer-events-none text-[10px] text-slate-500 bg-white/75 px-1.5 py-0.5 rounded">
                                     ЛКМ: вращение • Колесо: зум
@@ -796,10 +790,10 @@
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="text-[11px] text-slate-400 font-medium">Быстрый объем:</span>
-                        <button type="button" onclick="setQuickBatchOrder(1000, 'kg')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">1 000 кг</button>
-                        <button type="button" onclick="setQuickBatchOrder(5000, 'kg')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">5 000 кг</button>
-                        <button type="button" onclick="setQuickBatchOrder(20000, 'kg')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">20 000 кг (Фура)</button>
-                        <button type="button" onclick="setQuickBatchOrder(100, 'rolls')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">100 рул.</button>
+                        <button type="button" data-sx-action="61" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">1 000 кг</button>
+                        <button type="button" data-sx-action="62" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">5 000 кг</button>
+                        <button type="button" data-sx-action="63" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">20 000 кг (Фура)</button>
+                        <button type="button" data-sx-action="64" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-700 rounded font-medium text-slate-600 cursor-pointer">100 рул.</button>
                     </div>
                 </div>
 
@@ -940,9 +934,9 @@
 
                     <div class="flex items-center gap-2">
                         <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
-                            <button type="button" id="tabFilterAll" onclick="setSchemeFilter('all')" class="px-2.5 py-1 rounded-md bg-white text-slate-800 shadow-sm cursor-pointer">Все схемы</button>
-                            <button type="button" id="tabFilterStandard" onclick="setSchemeFilter('standard')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Типовые (9 с фото)</button>
-                            <button type="button" id="tabFilterCustom" onclick="setSchemeFilter('custom')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Широкие и мои</button>
+                            <button type="button" id="tabFilterAll" data-sx-action="65" class="px-2.5 py-1 rounded-md bg-white text-slate-800 shadow-sm cursor-pointer">Все схемы</button>
+                            <button type="button" id="tabFilterStandard" data-sx-action="66" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Типовые (9 с фото)</button>
+                            <button type="button" id="tabFilterCustom" data-sx-action="67" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Широкие и мои</button>
                         </div>
                     </div>
                 </div>
@@ -961,7 +955,7 @@
                     <h3 class="font-bold text-base sm:text-lg">Конструктор схемы укладки</h3>
                     <p class="text-xs text-slate-400">Задайте ряды, используйте магниты к краям паллеты или перетаскивайте рулоны мышкой / пальцем</p>
                 </div>
-                <button type="button" onclick="closeCustomModal()" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+                <button type="button" data-sx-action="68" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
@@ -979,12 +973,12 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Макс. диаметр (мм)</label>
-                            <input type="text" inputmode="decimal" id="modalMaxDiam" min="80" max="1200" value="300" oninput="updateModalPreview()"
+                            <input type="text" inputmode="decimal" id="modalMaxDiam" min="80" max="1200" value="300" data-sx-action="69"
                                 class="mono w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Базовая паллета</label>
-                            <select id="modalPalletType" onchange="handleModalPalletTypeChange()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-medium bg-white">
+                            <select id="modalPalletType" data-sx-action="70" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-medium bg-white">
                                 <option value="1200x800">1200 × 800 мм</option>
                                 <option value="1100x1200">1100 × 1200 мм</option>
                                 <option value="1200x1200">1200 × 1200 мм</option>
@@ -994,7 +988,7 @@
 
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Способ расстановки</label>
-                        <select id="modalPatternType" onchange="handleModalPatternChange()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-white">
+                        <select id="modalPatternType" data-sx-action="71" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-white">
                             <option value="grid">Без смещения (прямая сетка К×Р)</option>
                             <option value="staggered">Со смещением (шахматный порядок по рядам)</option>
                             <option value="wave">Волна со смещением по вертикали</option>
@@ -1009,14 +1003,14 @@
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Количество рулонов по рядам (через запятую)</label>
                             <div class="flex gap-2">
                                 <input type="text" id="modalRowsInput" value="4, 3, 4" placeholder="Напр: 5, 4, 5, 4"
-                                    oninput="generateModalPointsFromFormula()"
+                                    data-sx-action="72"
                                     class="mono w-full border border-slate-300 rounded-lg px-3 py-1 text-sm font-bold bg-white">
-                                <button type="button" onclick="generateModalPointsFromFormula()"
+                                <button type="button" data-sx-action="73"
                                     class="px-3 py-1 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 shrink-0 cursor-pointer">
                                     Применить
                                 </button>
                             </div>
-                            <p class="text-[11px] text-slate-500 mt-1">Пример: <code class="bg-slate-200 px-1 rounded cursor-pointer" onclick="setModalFormulaPreset('6,6,6,6','grid')">6,6,6,6</code>, <code class="bg-slate-200 px-1 rounded cursor-pointer" onclick="setModalFormulaPreset('5,4,5,4','staggered')">5,4,5,4</code>, <code class="bg-slate-200 px-1 rounded cursor-pointer" onclick="setModalFormulaPreset('2,1,2','staggered')">2,1,2 (5 шт)</code>, <code class="bg-slate-200 px-1 rounded cursor-pointer" onclick="setModalFormulaPreset('3,2,3','staggered')">3,2,3 (8 шт)</code></p>
+                            <p class="text-[11px] text-slate-500 mt-1">Пример: <code class="bg-slate-200 px-1 rounded cursor-pointer" data-sx-action="74">6,6,6,6</code>, <code class="bg-slate-200 px-1 rounded cursor-pointer" data-sx-action="75">5,4,5,4</code>, <code class="bg-slate-200 px-1 rounded cursor-pointer" data-sx-action="76">2,1,2 (5 шт)</code>, <code class="bg-slate-200 px-1 rounded cursor-pointer" data-sx-action="77">3,2,3 (8 шт)</code></p>
                         </div>
                     </div>
 
@@ -1031,7 +1025,7 @@
                                 <div class="font-semibold text-slate-900">Прилипание к краям и осям паллеты</div>
                                 <div class="text-[10px] text-slate-500">Магнитит рулон вровень к бортам и центру поддона</div>
                             </div>
-                            <input type="checkbox" id="chkModalSnapEdges" checked onchange="updateModalSnapSettings()" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                            <input type="checkbox" id="chkModalSnapEdges" checked data-sx-action="78" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
                         </label>
 
                         <label class="flex items-center justify-between gap-2 text-xs text-slate-800 cursor-pointer select-none bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-100">
@@ -1039,7 +1033,7 @@
                                 <div class="font-semibold text-slate-900">Прилипание рулонов друг к другу</div>
                                 <div class="text-[10px] text-slate-500">Магнитит перетаскиваемый рулон вплотную к соседнему</div>
                             </div>
-                            <input type="checkbox" id="chkModalSnapRolls" checked onchange="updateModalSnapSettings()" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                            <input type="checkbox" id="chkModalSnapRolls" checked data-sx-action="79" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
                         </label>
 
                         <label class="flex items-center justify-between gap-2 text-xs text-slate-800 cursor-pointer select-none bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-100">
@@ -1047,24 +1041,24 @@
                                 <div class="font-semibold text-slate-900">Не выпускать рулоны за края паллеты</div>
                                 <div class="text-[10px] text-slate-500">Жесткий упор в борта паллеты при перетаскивании</div>
                             </div>
-                            <input type="checkbox" id="chkModalClampInside" onchange="updateModalSnapSettings()" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                            <input type="checkbox" id="chkModalClampInside" data-sx-action="80" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
                         </label>
                     </div>
 
                     <div id="selectedRollCoordsPanel" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
                         <div class="flex items-center justify-between mb-1.5">
                             <span class="font-bold text-slate-700">Выбранный рулон: <span id="lblSelectedRollNum" class="text-blue-600">#1</span></span>
-                            <button type="button" onclick="deleteSelectedModalRoll()" class="text-[11px] font-semibold text-rose-600 hover:text-rose-800 cursor-pointer">Удалить рулон</button>
+                            <button type="button" data-sx-action="81" class="text-[11px] font-semibold text-rose-600 hover:text-rose-800 cursor-pointer">Удалить рулон</button>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
                                 <span class="text-slate-400 font-semibold">X:</span>
-                                <input type="text" inputmode="decimal" id="inputSelectedRollX" step="1" oninput="updateSelectedRollFromInputs()" class="mono w-full text-right font-bold text-slate-800 focus:outline-none">
+                                <input type="text" inputmode="decimal" id="inputSelectedRollX" step="1" data-sx-action="82" class="mono w-full text-right font-bold text-slate-800 focus:outline-none">
                                 <span class="text-[10px] text-slate-400">мм</span>
                             </div>
                             <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
                                 <span class="text-slate-400 font-semibold">Y:</span>
-                                <input type="text" inputmode="decimal" id="inputSelectedRollY" step="1" oninput="updateSelectedRollFromInputs()" class="mono w-full text-right font-bold text-slate-800 focus:outline-none">
+                                <input type="text" inputmode="decimal" id="inputSelectedRollY" step="1" data-sx-action="83" class="mono w-full text-right font-bold text-slate-800 focus:outline-none">
                                 <span class="text-[10px] text-slate-400">мм</span>
                             </div>
                         </div>
@@ -1075,11 +1069,11 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <span class="text-xs font-bold uppercase text-slate-600">Чертеж-редактор (<span id="modalRollCountBadge" class="text-blue-600">0</span> рул.)</span>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="addRollToModalCanvas()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer shadow-2xs">+ Рулон</button>
-                            <button type="button" onclick="snapAllModalRollsToEdges()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg cursor-pointer shadow-2xs">Прижать к краям</button>
-                            <button type="button" onclick="resolveModalCollisions()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg cursor-pointer shadow-2xs">Убрать нахлесты</button>
-                            <button type="button" onclick="centerModalRolls()" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer">Центрировать</button>
-                            <button type="button" onclick="clearModalRolls()" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold rounded-lg cursor-pointer">Очистить</button>
+                            <button type="button" data-sx-action="84" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer shadow-2xs">+ Рулон</button>
+                            <button type="button" data-sx-action="85" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg cursor-pointer shadow-2xs">Прижать к краям</button>
+                            <button type="button" data-sx-action="86" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg cursor-pointer shadow-2xs">Убрать нахлесты</button>
+                            <button type="button" data-sx-action="87" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer">Центрировать</button>
+                            <button type="button" data-sx-action="88" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold rounded-lg cursor-pointer">Очистить</button>
                         </div>
                     </div>
 
@@ -1106,8 +1100,8 @@
             <div class="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between">
                 <span id="modalValidationMsg" class="text-xs text-slate-500">Схема сохраняется в браузере и будет доступна в общем списке.</span>
                 <div class="flex items-center gap-2.5">
-                    <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer">Отмена</button>
-                    <button type="button" onclick="saveCustomScheme()" class="px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow transition cursor-pointer">Сохранить вариант укладки</button>
+                    <button type="button" data-sx-action="89" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer">Отмена</button>
+                    <button type="button" data-sx-action="90" class="px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow transition cursor-pointer">Сохранить вариант укладки</button>
                 </div>
             </div>
         </div>
@@ -1166,5 +1160,6 @@
     <script src="js/print.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/shepax-ui.js"></script>
+<script src="js/page-actions.js"></script>
 </body>
 </html>
