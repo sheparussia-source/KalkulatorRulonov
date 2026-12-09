@@ -318,18 +318,26 @@ function belowContact(distance, diameter) {
     return distance < diameter - 32 * Number.EPSILON * Math.max(1, diameter, distance);
 }
 
-function inspectVerticalLayout(scheme, pallet, diameter, gap) {
-    const points = getActualRollPositionsMm(scheme, pallet.w, pallet.h, diameter, gap);
+function inspectPointCollisions(points, diameter) {
     const collisions = [];
     let maxOverlap = 0;
     for (let i = 0; i < points.length; i++) {
         for (let j = i + 1; j < points.length; j++) {
-            const distance = Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y);
+            const dx = points[i].x - points[j].x;
+            const dy = points[i].y - points[j].y;
+            if (Math.abs(dx) >= diameter || Math.abs(dy) >= diameter) continue;
+            const distance = Math.hypot(dx, dy);
             if (!belowContact(distance, diameter)) continue;
             collisions.push({ i, j });
             maxOverlap = Math.max(maxOverlap, diameter - distance);
         }
     }
+    return { collisions, maxOverlap };
+}
+
+function inspectVerticalLayout(scheme, pallet, diameter, gap) {
+    const points = getActualRollPositionsMm(scheme, pallet.w, pallet.h, diameter, gap);
+    const { collisions, maxOverlap } = inspectPointCollisions(points, diameter);
     const overhang = palletFootprint(pallet, points.map(p => ({ ...p, w: diameter, h: diameter })));
     return { points, collisions, maxOverlap, overhang };
 }

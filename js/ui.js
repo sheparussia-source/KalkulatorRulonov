@@ -1643,6 +1643,16 @@ function deleteCustomScheme(ev, schemeId) {
 /***********************************************************************
  * 7. ИНТЕРАКТИВНЫЙ КОНСТРУКТОР СВОИХ СХЕМ УКЛАДКИ
  ***********************************************************************/
+const MAX_CUSTOM_SCHEME_POINTS = 128;
+
+function allowCustomPointCount(count) {
+    if (count <= MAX_CUSTOM_SCHEME_POINTS) return true;
+    const message = document.getElementById('modalValidationMsg');
+    message.textContent = 'Для сохранения пользовательской схемы допустимо не более 128 точек.';
+    message.className = 'text-xs text-rose-600 font-semibold';
+    return false;
+}
+
 let modalPointsMm = [];
 let draggingPointIdx = -1;
 let selectedModalPointIdx = 0;
@@ -1746,6 +1756,7 @@ function generateModalPointsFromFormula() {
     if (pattern === 'perimeter') {
         const cols = Math.max(2, Math.floor(pDim.w / maxD));
         const rows = Math.max(2, Math.floor(pDim.h / maxD));
+        if (!allowCustomPointCount(2 * cols + 2 * (rows - 2))) return;
         const pts = [];
         const stepX = cols > 1 ? (pDim.w - maxD) / (cols - 1) : 0;
         const stepY = rows > 1 ? (pDim.h - maxD) / (rows - 1) : 0;
@@ -1766,6 +1777,9 @@ function generateModalPointsFromFormula() {
     const rowCounts = rawStr.trim().split(/[,;\s]+/).map(token => /^\d+$/.test(token) ? Number(token) : NaN);
     if (rowCounts.some(n => !Number.isSafeInteger(n) || n < 1 || n > 20)) return;
 
+    const requested = pattern === 'wave' ? (rowCounts[0] || 4) * rowCounts.length
+        : rowCounts.reduce((sum, count) => sum + count, 0);
+    if (!allowCustomPointCount(requested)) return;
     const s3 = Math.sqrt(3) / 2;
     const pts = [];
 
@@ -1898,6 +1912,7 @@ function resolveModalCollisions() {
 }
 
 function addRollToModalCanvas() {
+    if (!allowCustomPointCount(modalPointsMm.length + 1)) return;
     const palletKey = document.getElementById('modalPalletType').value;
     const pDim = PALLET_DIMENSIONS[palletKey];
     const maxD = Math.max(80, parseUserNumber(document.getElementById('modalMaxDiam').value) || 250);
@@ -2240,6 +2255,7 @@ function drawModalEditorCanvas() {
 }
 
 function saveCustomScheme() {
+    if (!allowCustomPointCount(modalPointsMm.length)) return;
     if (!modalPointsMm.length) {
         document.getElementById('modalValidationMsg').textContent = 'Добавьте хотя бы 1 рулон на схему!';
         document.getElementById('modalValidationMsg').className = 'text-xs text-rose-600 font-semibold';
@@ -2881,6 +2897,7 @@ window.addEventListener('DOMContentLoaded', () => {
     modalCanvas.addEventListener('dblclick', (e) => {
         const pos = getMousePosOnModalPallet(e);
         const snapped = applyModalSnapping(pos.mmX, pos.mmY, -1);
+        if (!allowCustomPointCount(modalPointsMm.length + 1)) return;
         modalPointsMm.push({ x: snapped.x, y: snapped.y });
         selectedModalPointIdx = modalPointsMm.length - 1;
         activeSnapGuides = [];
