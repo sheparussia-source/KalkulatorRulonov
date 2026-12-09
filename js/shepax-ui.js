@@ -79,6 +79,8 @@
     var totalRolls = textOf('resTotalRolls');
     var palletGross = textOf('resPalletGrossWeight');
     var batchPallets = textOf('batchTotalPallets');
+    var kpiCard = document.getElementById('kpiPalletCard');
+    var status = (kpiCard && kpiCard.getAttribute('data-pallet-status')) || 'valid';
 
     var set = function (id, val) {
       var n = document.getElementById(id);
@@ -86,8 +88,22 @@
     };
     set('qbRollSpec', 'Ø ' + d + ' · ' + b + ' мм · ' + h + ' мкм');
     set('qbRollMetrics', len + ' м · ' + area + ' м² · ' + gross + ' кг');
-    set('qbPalletSummary', totalRolls + ' шт · ' + palletGross + ' кг');
-    set('qbBatchPallets', batchPallets + ' палл.');
+
+    if (status === 'blocked') {
+      set('qbPalletSummary', 'Заблокировано · ' + totalRolls + ' шт');
+      set('qbBatchPallets', 'Заблокировано');
+    } else if (status === 'conditional') {
+      set('qbPalletSummary', totalRolls + ' шт · ' + palletGross + ' кг · свес');
+      set('qbBatchPallets', batchPallets + ' палл.');
+    } else {
+      set('qbPalletSummary', totalRolls + ' шт · ' + palletGross + ' кг');
+      set('qbBatchPallets', batchPallets + ' палл.');
+    }
+
+    var palletChip = document.getElementById('qbPalletChip');
+    var batchChip = document.getElementById('qbBatchChip');
+    if (palletChip) palletChip.setAttribute('data-status', status);
+    if (batchChip) batchChip.setAttribute('data-status', status === 'blocked' ? 'blocked' : 'valid');
   }
 
   function buildSummaryText() {
@@ -331,6 +347,7 @@
   window.SHEPAX_ROLLS_UI = {
     buildSummaryText: buildSummaryText,
     copySummary: copySummary,
+    syncQuickBar: syncQuickBar,
   };
 
   if (document.readyState === 'loading') {

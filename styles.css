@@ -333,6 +333,27 @@ body {
     color: var(--sx-accent);
 }
 
+/* Three distinct palletizing status states for sticky bar chips (valid / conditional / blocked) */
+.sx-qchip[data-status="conditional"] {
+    background-color: var(--sx-warn-bg);
+    border-color: var(--sx-warn-border);
+    color: var(--sx-warn-fg);
+}
+
+.sx-qchip[data-status="conditional"] strong {
+    color: var(--sx-warn-fg);
+}
+
+.sx-qchip[data-status="blocked"] {
+    background-color: var(--sx-err-bg);
+    border-color: var(--sx-err-border);
+    color: var(--sx-err-fg);
+}
+
+.sx-qchip[data-status="blocked"] strong {
+    color: var(--sx-err-fg);
+}
+
 /* Inline Help Trigger (?) */
 .sx-help-trigger {
     display: inline-flex;
@@ -529,6 +550,109 @@ label:has(input[id^="price"]):focus-within {
     border: 1px solid var(--sx-kpi-hero-border) !important;
     color: #f4f6fa !important;
     box-shadow: var(--sx-card-shadow);
+    transition: border-color 160ms var(--sx-ease), background-color 160ms var(--sx-ease);
+}
+
+.sx-kpi-hero[data-pallet-status="conditional"] {
+    background-color: #241b0c !important;
+    border-color: #f59e0b !important;
+}
+
+.sx-kpi-hero[data-pallet-status="conditional"] #resPalletGrossWeight,
+.sx-kpi-hero[data-pallet-status="conditional"] #resPalletTotalArea {
+    color: #fcd34d !important;
+}
+
+.sx-kpi-hero[data-pallet-status="blocked"] {
+    background-color: #2a1117 !important;
+    border-color: #f87171 !important;
+}
+
+.sx-kpi-hero[data-pallet-status="blocked"] #resPalletGrossWeight,
+.sx-kpi-hero[data-pallet-status="blocked"] #resPalletTotalArea {
+    color: #fca5a5 !important;
+}
+
+.sx-kpi-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.sx-kpi-status[data-status="valid"] {
+    background-color: rgba(34, 197, 94, 0.18);
+    color: #86efac;
+    border: 1px solid rgba(74, 222, 128, 0.36);
+}
+
+.sx-kpi-status[data-status="conditional"] {
+    background-color: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
+.sx-kpi-status[data-status="blocked"] {
+    background-color: rgba(239, 68, 68, 0.24);
+    color: #fecaca;
+    border: 1px solid rgba(248, 113, 113, 0.6);
+}
+
+.sx-kpi-reason {
+    color: #fecaca !important;
+    background-color: rgba(127, 29, 29, 0.45);
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    border-radius: 6px;
+    padding: 3px 7px;
+}
+
+.sx-kpi-reason[data-status="conditional"] {
+    color: #fde68a !important;
+    background-color: rgba(120, 53, 15, 0.45);
+    border-color: rgba(251, 191, 36, 0.4);
+}
+
+.sx-pyramid-legend {
+    color: var(--sx-accent);
+    font-weight: 600;
+}
+
+.sx-pyramid-dash {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    border: 1.5px dashed #7c3aed;
+    border-radius: 2px;
+}
+
+[data-theme="dark"] .sx-pyramid-dash {
+    border-color: #a78bfa;
+}
+
+.sx-3d-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sx-3d-status[data-status="blocked"] {
+    background-color: var(--sx-err-bg);
+    color: var(--sx-err-fg);
+    border: 1px solid var(--sx-err-border);
+}
+
+.sx-3d-status[data-status="conditional"] {
+    background-color: var(--sx-warn-bg);
+    color: var(--sx-warn-fg);
+    border: 1px solid var(--sx-warn-border);
 }
 
 .sx-section-marker {
@@ -584,10 +708,10 @@ input[type="range"].diam-slider::-moz-range-track {
     height: 8px;
 }
 
-/* Fix overlapping 200 / 240 / 295 labels on diameter scale */
+/* B-01: Dynamic anti-overlap two-row scale for diameter ticks (works across 93..1200 and all cores/widths) */
 .diam-ticks-wrapper {
     position: relative;
-    height: 30px;
+    height: 38px;
     margin-left: 9px;
     margin-right: 9px;
     margin-top: 5px;
@@ -605,17 +729,23 @@ input[type="range"].diam-slider::-moz-range-track {
     padding: 0 1px;
 }
 
-/* Stagger the tightly-spaced 240 tick slightly lower so 200 / 240 / 295 never collide */
-.diam-tick-item[data-tick-value="240"] .diam-tick-mark {
-    height: 11px;
+.diam-tick-item:first-child {
+    transform: translateX(0%);
+    align-items: flex-start;
 }
 
-.diam-tick-item[data-tick-value="100"] {
-    transform: translateX(-10%);
+.diam-tick-item:last-child {
+    transform: translateX(-100%);
+    align-items: flex-end;
 }
 
-.diam-tick-item[data-tick-value="800"] {
-    transform: translateX(-90%);
+.diam-tick-item.is-staggered .diam-tick-mark {
+    height: 17px;
+}
+
+.diam-tick-item.is-tick-compact .diam-tick-label {
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .diam-tick-mark {
@@ -1110,12 +1240,6 @@ input[type="range"].diam-slider::-moz-range-track {
 @media (max-width: 480px) {
     .diam-tick-label {
         font-size: 9.5px;
-    }
-    .diam-tick-item[data-tick-value="100"] {
-        transform: translateX(0%);
-    }
-    .diam-tick-item[data-tick-value="200"] {
-        transform: translateX(-25%);
     }
 }
 

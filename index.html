@@ -99,8 +99,8 @@
             <div class="sx-quick-metrics" aria-label="Текущие итоги расчёта">
                 <span class="sx-qchip sx-qchip-secondary"><span>Рулон:</span> <strong id="qbRollSpec">Ø 235 · 500 мм</strong></span>
                 <span class="sx-qchip"><strong id="qbRollMetrics">734,520 м · 367.3 м²</strong></span>
-                <span class="sx-qchip sx-qchip-accent"><span>Паллета:</span> <strong id="qbPalletSummary">36 шт · 661 кг</strong></span>
-                <span class="sx-qchip sx-qchip-secondary"><span>Партия:</span> <strong id="qbBatchPallets">5 палл.</strong></span>
+                <span class="sx-qchip sx-qchip-accent" id="qbPalletChip" data-status="valid"><span>Паллета:</span> <strong id="qbPalletSummary">36 шт · 661 кг</strong></span>
+                <span class="sx-qchip sx-qchip-secondary" id="qbBatchChip" data-status="valid"><span>Партия:</span> <strong id="qbBatchPallets">5 палл.</strong></span>
             </div>
         </div>
     </div>
@@ -647,8 +647,11 @@
                     </div>
                 </div>
 
-                <div class="sx-kpi-hero bg-slate-900 text-white rounded-2xl p-4 shadow-sm relative overflow-hidden">
-                    <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Всего на паллете</div>
+                <div id="kpiPalletCard" data-pallet-status="valid" class="sx-kpi-hero bg-slate-900 text-white rounded-2xl p-4 shadow-sm relative overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Всего на паллете</div>
+                        <span id="badgePalletKpiStatus" class="sx-kpi-status" data-status="valid">Допустимо</span>
+                    </div>
                     <div class="mt-1 flex items-baseline justify-between gap-2">
                         <div>
                             <span id="resTotalRolls" class="mono text-2xl sm:text-3xl font-extrabold text-white">0</span>
@@ -659,7 +662,8 @@
                             <span class="text-xs font-bold text-slate-300">кг</span>
                         </div>
                     </div>
-                    <div class="mt-2 text-[11px] text-slate-300 flex items-center justify-between border-t border-slate-800 pt-1.5">
+                    <div id="resPalletBlockReason" hidden class="sx-kpi-reason mt-1.5 text-[11px] font-semibold leading-snug"></div>
+                    <div class="mt-2 text-[11px] text-slate-300 flex items-center justify-between gap-2 border-t border-slate-800 pt-1.5">
                         <span id="resRollsBreakdown" class="mono text-slate-200">0 шт × 0 яр.</span>
                         <strong id="resPalletTotalArea" class="mono text-emerald-300">0 м²</strong>
                     </div>
@@ -718,6 +722,7 @@
                                 <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#3b6fc4] inline-block"></span> Норма</span>
                                 <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Свес за край</span>
                                 <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Нахлест рулонов</span>
+                                <span id="legendPyramidTopTier" class="hidden inline-flex items-center gap-1.5 sx-pyramid-legend"><span class="sx-pyramid-dash" aria-hidden="true"></span> Пунктир — верхний ярус пирамиды</span>
                             </div>
                             <span id="lblPackingDensity" class="mono font-semibold text-slate-700">Заполнение площади: 0%</span>
                         </div>
@@ -727,9 +732,10 @@
                     <div class="md:col-span-5 flex flex-col gap-3">
                         <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 flex flex-col items-center justify-center relative">
                             <div class="w-full flex flex-wrap justify-between items-center text-[11px] font-semibold text-slate-500 mb-1.5 px-1 gap-1">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="inline-block w-2 h-2 rounded-full bg-blue-600"></span>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span id="dot3DStatus" class="inline-block w-2 h-2 rounded-full bg-blue-600"></span>
                                     <span>3D МОДЕЛЬ ПАЛЛЕТЫ</span>
+                                    <span id="badge3DStatus" hidden class="sx-3d-status"></span>
                                 </div>
                                 <span id="lblTotalPalletHeight" class="mono text-blue-700 font-bold">Высота: 0 мм</span>
                             </div>

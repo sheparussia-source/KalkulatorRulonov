@@ -14,12 +14,58 @@ const DIAM_SCALE_TICKS = [
     { value: MAX_ROLL_DIAMETER, label: '1200 мм' }
 ];
 
+function layoutDiameterScaleTicks() {
+    const container = document.getElementById('diamScaleTicks');
+    if (!container || typeof container.getBoundingClientRect !== 'function') return;
+    const items = [...container.querySelectorAll('.diam-tick-item')];
+    if (items.length < 2) return;
+
+    items.forEach(item => {
+        item.classList.remove('is-staggered', 'is-tick-compact');
+    });
+
+    const firstLabel = items[0].querySelector('.diam-tick-label');
+    const lastLabel = items[items.length - 1].querySelector('.diam-tick-label');
+    if (!firstLabel || !lastLabel) return;
+
+    const firstRect = firstLabel.getBoundingClientRect();
+    const lastRect = lastLabel.getBoundingClientRect();
+    if (firstRect.width === 0 && lastRect.width === 0) return;
+
+    const minGap = 4;
+    let row0Right = firstRect.right;
+    let row1Right = -Infinity;
+    const lastLeft = lastRect.left;
+
+    for (let i = 1; i < items.length - 1; i++) {
+        const item = items[i];
+        const lbl = item.querySelector('.diam-tick-label');
+        if (!lbl) continue;
+        const r = lbl.getBoundingClientRect();
+        const fitsRow0 = r.left >= row0Right + minGap && r.right <= lastLeft - minGap;
+        if (fitsRow0) {
+            row0Right = r.right;
+        } else {
+            const fitsRow1 = r.left >= row1Right + minGap;
+            if (fitsRow1) {
+                item.classList.add('is-staggered');
+                row1Right = r.right;
+            } else {
+                item.classList.add('is-tick-compact');
+            }
+        }
+    }
+}
+
 function buildDiameterScaleTicks() {
     const container = document.getElementById('diamScaleTicks');
     if (!container) return;
 
     const min = minRollDiameter();
-    if (container.dataset.diameterMin === String(min)) return;
+    if (container.dataset.diameterMin === String(min)) {
+        layoutDiameterScaleTicks();
+        return;
+    }
     container.dataset.diameterMin = String(min);
     const span = MAX_ROLL_DIAMETER - min;
     const ticks = [{ value: min, label: min + ' мм' }, ...DIAM_SCALE_TICKS.filter(tick => tick.value - min >= 50)];
@@ -33,6 +79,7 @@ function buildDiameterScaleTicks() {
             </div>
         `;
     }).join('');
+    layoutDiameterScaleTicks();
 }
 
 function updateDiameterSliderVisual(currentDiam) {
@@ -565,15 +612,15 @@ function render3DScene() {
     threeCtx.renderer.render(threeCtx.scene, threeCtx.camera);
 }
 
-function create3DRollMesh(outerDiam, coreDiam, rollLength, isOverhang, tierIdx) {
+function create3DRollMesh(outerDiam, coreDiam, rollLength, isOverhang, tierIdx, isOverlap = false) {
     const group = new THREE.Group();
     const rOuter = Math.max(20, outerDiam / 2);
     const rCore = Math.min(rOuter - 4, Math.max(10, coreDiam / 2));
 
     const bodyGeo = new THREE.CylinderGeometry(rOuter, rOuter, rollLength, 32);
-    const baseColor = isOverhang
-        ? 0xf59e0b
-        : (tierIdx % 2 === 0 ? 0x3b6fc4 : 0x2563eb);
+    const baseColor = isOverlap
+        ? 0xe11d48
+        : (isOverhang ? 0xf59e0b : (tierIdx % 2 === 0 ? 0x3b6fc4 : 0x2563eb));
     const bodyMat = new THREE.MeshLambertMaterial({ color: baseColor });
     group.add(new THREE.Mesh(bodyGeo, bodyMat));
 
@@ -587,7 +634,7 @@ function create3DRollMesh(outerDiam, coreDiam, rollLength, isOverhang, tierIdx) 
 
     const edgesGeo = new THREE.EdgesGeometry(bodyGeo, 25);
     const edgesMat = new THREE.LineBasicMaterial({
-        color: isOverhang ? 0x92400e : 0x1e3a8a,
+        color: isOverlap ? 0x881337 : (isOverhang ? 0x92400e : 0x1e3a8a),
         transparent: true,
         opacity: 0.55
     });
@@ -596,20 +643,27 @@ function create3DRollMesh(outerDiam, coreDiam, rollLength, isOverhang, tierIdx) 
     return group;
 }
 
-function disposeObject3D(obj) {
+const defaultCreate3DRollMesh = create3DRollMesh;
+
+function disposeObject3D(obj, seenGeos = new Set(), seenMats = new Set()) {
     if (!obj) return;
     if (obj.children && obj.children.length > 0) {
         for (let i = obj.children.length - 1; i >= 0; i--) {
-            disposeObject3D(obj.children[i]);
+            disposeObject3D(obj.children[i], seenGeos, seenMats);
         }
     }
-    if (obj.geometry) obj.geometry.dispose();
+    if (obj.geometry && typeof obj.geometry.dispose === 'function' && !seenGeos.has(obj.geometry)) {
+        seenGeos.add(obj.geometry);
+        obj.geometry.dispose();
+    }
     if (obj.material) {
-        if (Array.isArray(obj.material)) {
-            obj.material.forEach(m => m && m.dispose && m.dispose());
-        } else if (obj.material.dispose) {
-            obj.material.dispose();
-        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => {
+            if (m && typeof m.dispose === 'function' && !seenMats.has(m)) {
+                seenMats.add(m);
+                m.dispose();
+            }
+        });
     }
 }
 
@@ -627,84 +681,133 @@ function drawSideViewCanvas(calc) {
     }
 
     const group = threeCtx.palletGroup;
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
     while (group.children.length > 0) {
         const child = group.children[0];
         group.remove(child);
-        disposeObject3D(child);
+        disposeObject3D(child, disposedGeos, disposedMats);
     }
 
     const palletDim = PALLET_DIMENSIONS[state.palletType];
     const pW = palletDim.w;
     const pH = palletDim.h;
     const palletWoodH = 145;
+    const useInstanced = typeof THREE !== 'undefined'
+        && typeof THREE.InstancedMesh === 'function'
+        && create3DRollMesh === defaultCreate3DRollMesh;
 
     const woodMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
     const woodDarkMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
-    const woodEdgeMat = new THREE.LineBasicMaterial({ color: 0x78350f, transparent: true, opacity: 0.4 });
 
     const topBoardH = 22;
     const numBoards = 5;
     const boardDepth = (pH * 0.72) / numBoards;
     const boardStep = (pH - boardDepth) / (numBoards - 1);
-    for (let i = 0; i < numBoards; i++) {
-        const zPos = -pH / 2 + boardDepth / 2 + i * boardStep;
-        const bGeo = new THREE.BoxGeometry(pW, topBoardH, boardDepth);
-        const bMesh = new THREE.Mesh(bGeo, woodMat);
-        bMesh.position.set(0, palletWoodH - topBoardH / 2, zPos);
-        group.add(bMesh);
-
-        const bEdges = new THREE.LineSegments(new THREE.EdgesGeometry(bGeo), woodEdgeMat);
-        bEdges.position.copy(bMesh.position);
-        group.add(bEdges);
-    }
-
     const blockH = palletWoodH - topBoardH;
     const skiPositionsZ = [-pH / 2 + 50, 0, pH / 2 - 50];
-    skiPositionsZ.forEach(zPos => {
+
+    if (useInstanced) {
+        const dummy = new THREE.Object3D();
+        const boardGeo = new THREE.BoxGeometry(pW, topBoardH, boardDepth);
+        const boardsMesh = new THREE.InstancedMesh(boardGeo, woodMat, numBoards);
+        for (let i = 0; i < numBoards; i++) {
+            const zPos = -pH / 2 + boardDepth / 2 + i * boardStep;
+            dummy.position.set(0, palletWoodH - topBoardH / 2, zPos);
+            dummy.rotation.set(0, 0, 0);
+            dummy.updateMatrix();
+            boardsMesh.setMatrixAt(i, dummy.matrix);
+        }
+        boardsMesh.instanceMatrix.needsUpdate = true;
+        group.add(boardsMesh);
+
         const skiGeo = new THREE.BoxGeometry(pW, blockH, 90);
-        const skiMesh = new THREE.Mesh(skiGeo, woodDarkMat);
-        skiMesh.position.set(0, blockH / 2, zPos);
-        group.add(skiMesh);
-    });
+        const skisMesh = new THREE.InstancedMesh(skiGeo, woodDarkMat, skiPositionsZ.length);
+        skiPositionsZ.forEach((zPos, i) => {
+            dummy.position.set(0, blockH / 2, zPos);
+            dummy.rotation.set(0, 0, 0);
+            dummy.updateMatrix();
+            skisMesh.setMatrixAt(i, dummy.matrix);
+        });
+        skisMesh.instanceMatrix.needsUpdate = true;
+        group.add(skisMesh);
+    } else {
+        const woodEdgeMat = new THREE.LineBasicMaterial({ color: 0x78350f, transparent: true, opacity: 0.4 });
+        for (let i = 0; i < numBoards; i++) {
+            const zPos = -pH / 2 + boardDepth / 2 + i * boardStep;
+            const bGeo = new THREE.BoxGeometry(pW, topBoardH, boardDepth);
+            const bMesh = new THREE.Mesh(bGeo, woodMat);
+            bMesh.position.set(0, palletWoodH - topBoardH / 2, zPos);
+            group.add(bMesh);
+
+            const bEdges = new THREE.LineSegments(new THREE.EdgesGeometry(bGeo), woodEdgeMat);
+            bEdges.position.copy(bMesh.position);
+            group.add(bEdges);
+        }
+        skiPositionsZ.forEach(zPos => {
+            const skiGeo = new THREE.BoxGeometry(pW, blockH, 90);
+            const skiMesh = new THREE.Mesh(skiGeo, woodDarkMat);
+            skiMesh.position.set(0, blockH / 2, zPos);
+            group.add(skiMesh);
+        });
+    }
+
+    const collidingIndices = new Set();
+    if (calc.geometry && Array.isArray(calc.geometry.collisions)) {
+        calc.geometry.collisions.forEach(pair => {
+            collidingIndices.add(pair.i);
+            collidingIndices.add(pair.j);
+        });
+    }
+
+    const sheetPositionsY = [];
+    const rollInstances = [];
+    let sheetH = 0;
+    let previewHeightMm = calc.totalHeightMm;
 
     if (state.orientation === 'vertical') {
         const pts = (calc.geometry.points || []).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
         const rMm = calc.rawD / 2;
         const rollH = state.rollWidth;
-        const sheetH = calc.geometry.sheetHeight || 0;
-        const sheetMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
+        sheetH = calc.geometry.sheetHeight || 0;
         const previewTiers = calc.geometry.error ? (pts.length ? 1 : 0) : calc.effectiveTiers;
+        if (calc.geometry.error && previewTiers > 0) {
+            previewHeightMm = Math.round(palletWoodH + sheetH + rollH);
+        }
         let drawn = 0;
         for (let t = 0; t < previewTiers && drawn < MAX_PREVIEW_ROLLS; t++) {
             if (sheetH > 0) {
-                const sGeo = new THREE.BoxGeometry(pW - 10, sheetH, pH - 10);
-                const sMesh = new THREE.Mesh(sGeo, sheetMat);
-                sMesh.position.set(0, palletWoodH + t * (rollH + sheetH) + sheetH / 2, 0);
-                group.add(sMesh);
+                sheetPositionsY.push(palletWoodH + t * (rollH + sheetH) + sheetH / 2);
             }
             const centerY = palletWoodH + t * (rollH + sheetH) + sheetH + rollH / 2;
-            for (const pt of pts) {
+            for (let idx = 0; idx < pts.length; idx++) {
                 if (drawn >= MAX_PREVIEW_ROLLS) break;
+                const pt = pts[idx];
+                const isOverlap = collidingIndices.has(idx);
                 const isOut = [rMm - pt.x, pt.x + rMm - pW, rMm - pt.y, pt.y + rMm - pH]
                     .some(mm => belowContact(0, mm));
-                const rollMesh = create3DRollMesh(calc.rawD, calc.d_core, rollH, isOut, t);
-                rollMesh.position.set(pt.x - pW / 2, centerY, pt.y - pH / 2);
-                group.add(rollMesh);
+                rollInstances.push({
+                    x: pt.x - pW / 2,
+                    y: centerY,
+                    z: pt.y - pH / 2,
+                    rotZ: 0,
+                    rotX: 0,
+                    isOut,
+                    isOverlap,
+                    tier: t
+                });
                 drawn++;
             }
         }
     } else if (!calc.geometry.error) {
         const { alongLength, pyramid, across, axial, sheetHeight, rise, layout } = calc.geometry;
-        const sheetMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
+        sheetH = sheetHeight || 0;
         const { w, h } = layout.rects[0];
         let drawn = 0;
 
         for (let t = 0; t < calc.effectiveTiers && drawn < MAX_PREVIEW_ROLLS; t++) {
-            if (sheetHeight > 0 && (!pyramid || t === 0)) {
-                const sGeo = new THREE.BoxGeometry(pW - 10, sheetHeight, pH - 10);
-                const sMesh = new THREE.Mesh(sGeo, sheetMat);
-                sMesh.position.set(0, palletWoodH + (pyramid ? 0 : t * rise) + sheetHeight / 2, 0);
-                group.add(sMesh);
+            if (sheetH > 0 && (!pyramid || t === 0)) {
+                sheetPositionsY.push(palletWoodH + (pyramid ? 0 : t * rise) + sheetH / 2);
             }
             const countAlongD = pyramid ? across - t : across;
             for (let d = 0; d < countAlongD && drawn < MAX_PREVIEW_ROLLS; d++) {
@@ -712,18 +815,112 @@ function drawSideViewCanvas(calc) {
                     const { x, y, z } = horizontalTierCenter(calc.geometry, t, d, a);
                     const isOut = [w / 2 - x, x + w / 2 - pW, h / 2 - y, y + h / 2 - pH]
                         .some(mm => belowContact(0, mm));
-                    const mesh = create3DRollMesh(calc.rawD, calc.d_core, state.rollWidth, isOut, t);
-                    if (alongLength) mesh.rotation.z = Math.PI / 2;
-                    else mesh.rotation.x = Math.PI / 2;
-                    mesh.position.set(x - pW / 2, z, y - pH / 2);
-                    group.add(mesh);
+                    rollInstances.push({
+                        x: x - pW / 2,
+                        y: z,
+                        z: y - pH / 2,
+                        rotZ: alongLength ? Math.PI / 2 : 0,
+                        rotX: alongLength ? 0 : Math.PI / 2,
+                        isOut,
+                        isOverlap: false,
+                        tier: t
+                    });
                 }
             }
         }
     }
 
-    threeCtx.targetY = Math.min(1400, Math.max(280, calc.totalHeightMm * 0.45));
-    const recommendedRadius = Math.max(2200, calc.totalHeightMm * 1.45, Math.max(pW, pH) * 1.85);
+    if (useInstanced) {
+        const dummy = new THREE.Object3D();
+        if (sheetH > 0 && sheetPositionsY.length > 0) {
+            const sGeo = new THREE.BoxGeometry(pW - 10, sheetH, pH - 10);
+            const sMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
+            const sheetsMesh = new THREE.InstancedMesh(sGeo, sMat, sheetPositionsY.length);
+            sheetPositionsY.forEach((sy, i) => {
+                dummy.position.set(0, sy, 0);
+                dummy.rotation.set(0, 0, 0);
+                dummy.updateMatrix();
+                sheetsMesh.setMatrixAt(i, dummy.matrix);
+            });
+            sheetsMesh.instanceMatrix.needsUpdate = true;
+            group.add(sheetsMesh);
+        }
+
+        const n = rollInstances.length;
+        if (n > 0) {
+            const rOuter = Math.max(20, calc.rawD / 2);
+            const rCore = Math.min(rOuter - 4, Math.max(10, calc.d_core / 2));
+            const rollLen = state.rollWidth;
+            const segOuter = n > 120 ? 14 : 28;
+            const segCore = n > 120 ? 10 : 18;
+            const segHole = n > 120 ? 8 : 14;
+
+            const bodyGeo = new THREE.CylinderGeometry(rOuter, rOuter, rollLen, segOuter);
+            const coreGeo = new THREE.CylinderGeometry(rCore, rCore, rollLen + 3, segCore);
+            const holeGeo = new THREE.CylinderGeometry(rCore * 0.78, rCore * 0.78, rollLen + 5, segHole);
+
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const coreMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+            const holeMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+
+            const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, n);
+            const coreInst = new THREE.InstancedMesh(coreGeo, coreMat, n);
+            const holeInst = new THREE.InstancedMesh(holeGeo, holeMat, n);
+
+            const tmpColor = new THREE.Color();
+            let overlapCount = 0;
+            let overhangCount = 0;
+            for (let i = 0; i < n; i++) {
+                const inst = rollInstances[i];
+                dummy.position.set(inst.x, inst.y, inst.z);
+                dummy.rotation.set(inst.rotX, 0, inst.rotZ);
+                dummy.updateMatrix();
+                bodyInst.setMatrixAt(i, dummy.matrix);
+                coreInst.setMatrixAt(i, dummy.matrix);
+                holeInst.setMatrixAt(i, dummy.matrix);
+
+                if (inst.isOverlap) {
+                    tmpColor.setHex(0xe11d48);
+                    overlapCount++;
+                } else if (inst.isOut) {
+                    tmpColor.setHex(0xf59e0b);
+                    overhangCount++;
+                } else {
+                    tmpColor.setHex(inst.tier % 2 === 0 ? 0x3b6fc4 : 0x2563eb);
+                }
+                bodyInst.setColorAt(i, tmpColor);
+            }
+            bodyInst.instanceMatrix.needsUpdate = true;
+            coreInst.instanceMatrix.needsUpdate = true;
+            holeInst.instanceMatrix.needsUpdate = true;
+            if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+            bodyInst.userData = { isRollBodies: true, rollCount: n, overlapCount, overhangCount };
+
+            group.add(bodyInst);
+            group.add(coreInst);
+            group.add(holeInst);
+        }
+    } else {
+        if (sheetH > 0 && sheetPositionsY.length > 0) {
+            const sheetMat = new THREE.MeshLambertMaterial({ color: 0xc29b61 });
+            sheetPositionsY.forEach(sy => {
+                const sGeo = new THREE.BoxGeometry(pW - 10, sheetH, pH - 10);
+                const sMesh = new THREE.Mesh(sGeo, sheetMat);
+                sMesh.position.set(0, sy, 0);
+                group.add(sMesh);
+            });
+        }
+        rollInstances.forEach(inst => {
+            const mesh = create3DRollMesh(calc.rawD, calc.d_core, state.rollWidth, inst.isOut, inst.tier, inst.isOverlap);
+            if (inst.rotZ) mesh.rotation.z = inst.rotZ;
+            if (inst.rotX) mesh.rotation.x = inst.rotX;
+            mesh.position.set(inst.x, inst.y, inst.z);
+            group.add(mesh);
+        });
+    }
+
+    threeCtx.targetY = Math.min(1400, Math.max(280, previewHeightMm * 0.45));
+    const recommendedRadius = Math.max(2200, previewHeightMm * 1.45, Math.max(pW, pH) * 1.85);
     if (!threeCtx.isDragging) {
         threeCtx.radius = Math.min(5000, recommendedRadius);
     }
@@ -1052,17 +1249,108 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
 
     const palletDim = PALLET_DIMENSIONS[state.palletType];
     document.getElementById('lblCanvasPalletDim').textContent = palletDim.name;
-    document.getElementById('lblTotalPalletHeight').textContent = `Высота: ${calc.totalHeightMm} мм`;
+
+    // B-05 + 3 visually distinct palletizing status states (valid / conditional / blocked)
+    const batchStatus = computeBatch(calc);
+    const hasOverlapDraft = state.orientation === 'vertical'
+        && Boolean(calc.geometry.collisions && calc.geometry.collisions.length > 0);
+    const hasOverhang = !calc.geometry.error && hasPalletOverhang(calc.geometry);
+    const palletStatus = !batchStatus.canPack ? 'blocked' : (hasOverhang ? 'conditional' : 'valid');
+
+    const kpiCard = document.getElementById('kpiPalletCard');
+    const kpiBadge = document.getElementById('badgePalletKpiStatus');
+    const kpiReason = document.getElementById('resPalletBlockReason');
+    if (kpiCard) kpiCard.setAttribute('data-pallet-status', palletStatus);
+    if (kpiBadge) {
+        kpiBadge.setAttribute('data-status', palletStatus);
+        kpiBadge.textContent = palletStatus === 'blocked'
+            ? 'Заблокировано'
+            : (palletStatus === 'conditional' ? 'Условно · свес' : 'Допустимо');
+    }
+    if (kpiReason) {
+        if (palletStatus === 'blocked') {
+            const shortReasons = [];
+            if (hasOverlapDraft) shortReasons.push('Пересечение рулонов · черновик');
+            else if (calc.geometry.error) shortReasons.push(calc.geometry.error);
+            if (isHeightOver) shortReasons.push(`Высота ${calc.totalHeightMm} > ${state.maxHeightLimitMm} мм`);
+            if (isWeightOver) shortReasons.push(`Вес ${Math.round(calc.totalPalletGrossWeight)} > ${state.maxWeightLimitKg} кг`);
+            if (!shortReasons.length && batchStatus.reason) shortReasons.push(batchStatus.reason);
+            kpiReason.setAttribute('data-status', 'blocked');
+            kpiReason.textContent = shortReasons.join(' · ');
+            kpiReason.hidden = false;
+        } else if (palletStatus === 'conditional') {
+            kpiReason.setAttribute('data-status', 'conditional');
+            kpiReason.textContent = 'Условная вместимость со свесом';
+            kpiReason.hidden = false;
+        } else {
+            kpiReason.textContent = '';
+            kpiReason.hidden = true;
+        }
+    }
+
+    // B-04: Explicit 3D draft status and height label separation (never mix empty pallet 145 mm with drawn draft)
+    const badge3D = document.getElementById('badge3DStatus');
+    const dot3D = document.getElementById('dot3DStatus');
+    const heightLbl = document.getElementById('lblTotalPalletHeight');
+    if (hasOverlapDraft) {
+        const draftHeightMm = Math.round(145 + (calc.geometry.sheetHeight || 0) + state.rollWidth);
+        if (heightLbl) heightLbl.textContent = `Черновик (1 яр.): ${draftHeightMm} мм`;
+        if (badge3D) {
+            badge3D.textContent = 'Недопустимый черновик';
+            badge3D.setAttribute('data-status', 'blocked');
+            badge3D.hidden = false;
+        }
+        if (dot3D) dot3D.className = 'inline-block w-2 h-2 rounded-full bg-rose-600';
+    } else if (calc.geometry.error) {
+        if (heightLbl) heightLbl.textContent = 'Пустой поддон: 145 мм';
+        if (badge3D) {
+            badge3D.textContent = 'Укладка недопустима';
+            badge3D.setAttribute('data-status', 'blocked');
+            badge3D.hidden = false;
+        }
+        if (dot3D) dot3D.className = 'inline-block w-2 h-2 rounded-full bg-rose-600';
+    } else if (palletStatus === 'blocked') {
+        if (heightLbl) heightLbl.textContent = `Высота: ${calc.totalHeightMm} мм`;
+        if (badge3D) {
+            badge3D.textContent = 'Превышен лимит';
+            badge3D.setAttribute('data-status', 'blocked');
+            badge3D.hidden = false;
+        }
+        if (dot3D) dot3D.className = 'inline-block w-2 h-2 rounded-full bg-rose-600';
+    } else if (palletStatus === 'conditional') {
+        if (heightLbl) heightLbl.textContent = `Высота: ${calc.totalHeightMm} мм`;
+        if (badge3D) {
+            badge3D.textContent = 'Условно · свес';
+            badge3D.setAttribute('data-status', 'conditional');
+            badge3D.hidden = false;
+        }
+        if (dot3D) dot3D.className = 'inline-block w-2 h-2 rounded-full bg-amber-500';
+    } else {
+        if (heightLbl) heightLbl.textContent = `Высота: ${calc.totalHeightMm} мм`;
+        if (badge3D) {
+            badge3D.textContent = '';
+            badge3D.hidden = true;
+        }
+        if (dot3D) dot3D.className = 'inline-block w-2 h-2 rounded-full bg-blue-600';
+    }
+
+    // B-02: Keep informational pyramid legend directly on the 2D drawing, NOT in warning banner / summary warnings
+    const pyramidLegend = document.getElementById('legendPyramidTopTier');
+    if (pyramidLegend) {
+        pyramidLegend.classList.toggle('hidden', !(calc.geometry.pyramid && calc.effectiveTiers > 1));
+    }
+
     const layoutMessages = palletGeometryMessages(calc.geometry);
     if (calc.totalRollsOnPallet > MAX_PREVIEW_ROLLS) {
         layoutMessages.push(`Предпросмотр ограничен ${MAX_PREVIEW_ROLLS} рулонами. Расчёт показан для полной паллеты.`);
     }
-    if (calc.geometry.pyramid && calc.effectiveTiers > 1) {
-        layoutMessages.push('Пунктир на виде сверху показывает верхний ярус.');
-    }
     const banner = document.getElementById('overhangWarningBanner');
     banner.classList.toggle('hidden', !layoutMessages.length);
     document.getElementById('overhangWarningText').textContent = layoutMessages.join(' ');
+    const pickOptimalBtn = document.getElementById('btnPickOptimalScheme');
+    if (pickOptimalBtn) {
+        pickOptimalBtn.classList.toggle('hidden', state.orientation !== 'vertical');
+    }
 
     const activeScheme = state.schemes.find(s => s.id === state.activeSchemeId) || state.schemes[0];
     if (state.orientation === 'vertical' && activeScheme) {
@@ -1076,6 +1364,9 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     drawSideViewCanvas(calc);
     renderSchemeCards();
     fillPrintCard(calc);
+    if (typeof window !== 'undefined' && window.SHEPAX_ROLLS_UI && typeof window.SHEPAX_ROLLS_UI.syncQuickBar === 'function') {
+        window.SHEPAX_ROLLS_UI.syncQuickBar();
+    }
 }
 
 /***********************************************************************
