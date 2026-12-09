@@ -267,6 +267,36 @@ function calculateAll() {
 /***********************************************************************
  * 4. ОТРИСОВКА 2D-ЧЕРТЕЖА ВИДА СВЕРХУ
  ***********************************************************************/
+function strokeCollisionLinks(ctx, points, pairs, ox, oy, scale, color, width) {
+    if (!pairs.length) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    for (const { i, j } of pairs) {
+        ctx.moveTo(ox + points[i].x * scale, oy + points[i].y * scale);
+        ctx.lineTo(ox + points[j].x * scale, oy + points[j].y * scale);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+function frameDraw(draw) {
+    let frame = null;
+    return {
+        request() {
+            if (frame !== null) return;
+            frame = window.requestAnimationFrame(() => { frame = null; draw(); });
+        },
+        cancel() {
+            if (frame === null) return;
+            window.cancelAnimationFrame(frame);
+            frame = null;
+        }
+    };
+}
+
 function drawTopViewCanvas(calc) {
     const canvas = document.getElementById('canvasTopView');
     if (!canvas) return;
@@ -325,7 +355,11 @@ function drawTopViewCanvas(calc) {
         const rPx = rMm * scale;
         const coreRPx = (calc.d_core / 2) * scale;
         const overlapPairs = calc.geometry.collisions || [];
-        const overlappingIndices = new Set(overlapPairs.flatMap(({ i, j }) => [i, j]));
+        const overlappingIndices = new Set();
+        for (const { i, j } of overlapPairs) {
+            overlappingIndices.add(i);
+            overlappingIndices.add(j);
+        }
 
         pts.forEach((pt, idx) => {
             const left = pt.x - rMm;
@@ -379,19 +413,7 @@ function drawTopViewCanvas(calc) {
             }
         });
 
-        overlapPairs.forEach(pair => {
-            const p1 = pts[pair.i];
-            const p2 = pts[pair.j];
-            ctx.save();
-            ctx.strokeStyle = '#fecdd3';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([3, 3]);
-            ctx.beginPath();
-            ctx.moveTo(ox + p1.x * scale, oy + p1.y * scale);
-            ctx.lineTo(ox + p2.x * scale, oy + p2.y * scale);
-            ctx.stroke();
-            ctx.restore();
-        });
+        strokeCollisionLinks(ctx, pts, overlapPairs, ox, oy, scale, '#fecdd3', 1.5);
 
         occupiedAreaMm2 = pts.length * Math.PI * rMm * rMm;
 
@@ -552,6 +574,11 @@ function init3DViewer() {
         threeCtx.isDragging = false;
     });
 
+    const touchCameraDraw = frameDraw(() => {
+        update3DCameraPosition();
+        render3DScene();
+    });
+
     domEl.addEventListener('touchstart', (e) => {
         if (e.touches.length === 1) {
             threeCtx.isDragging = true;
@@ -569,13 +596,12 @@ function init3DViewer() {
 
         threeCtx.theta -= dx * 0.012;
         threeCtx.phi = Math.max(0.08, Math.min(Math.PI / 2 - 0.02, threeCtx.phi - dy * 0.012));
-        update3DCameraPosition();
-        render3DScene();
+        touchCameraDraw.request();
     }, { passive: true });
 
-    domEl.addEventListener('touchend', () => {
-        threeCtx.isDragging = false;
-    });
+    const stopTouchRotation = () => { threeCtx.isDragging = false; };
+    domEl.addEventListener('touchend', stopTouchRotation);
+    domEl.addEventListener('touchcancel', stopTouchRotation);
 
     domEl.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -1655,6 +1681,10 @@ function allowCustomPointCount(count) {
 
 let modalPointsMm = [];
 let draggingPointIdx = -1;
+const modalTouchDraw = frameDraw(() => {
+    syncSelectedRollInputs();
+    drawModalEditorCanvas();
+});
 let selectedModalPointIdx = 0;
 let activeSnapGuides = [];
 
@@ -1718,6 +1748,9 @@ function openCustomModalFromCurrent() {
 }
 
 function closeCustomModal() {
+    modalTouchDraw.cancel();
+    draggingPointIdx = -1;
+    activeSnapGuides = [];
     document.getElementById('customSchemeModal').classList.add('hidden');
 }
 
@@ -2137,7 +2170,10 @@ function drawModalEditorCanvas() {
 
     for (let i = 0; i < modalPointsMm.length; i++) {
         for (let j = i + 1; j < modalPointsMm.length; j++) {
-            const dist = Math.hypot(modalPointsMm[i].x - modalPointsMm[j].x, modalPointsMm[i].y - modalPointsMm[j].y);
+            const dx = modalPointsMm[i].x - modalPointsMm[j].x;
+            const dy = modalPointsMm[i].y - modalPointsMm[j].y;
+            if (Math.abs(dx) >= maxD || Math.abs(dy) >= maxD) continue;
+            const dist = Math.hypot(dx, dy);
             const overlap = maxD - dist;
             if (belowContact(dist, maxD)) {
                 overlappingSet.add(i);
@@ -2204,33 +2240,26 @@ function drawModalEditorCanvas() {
         ctx.fillText(idx + 1, cx, cy);
     });
 
-    overlapPairs.forEach(pair => {
-        const p1 = modalPointsMm[pair.i];
-        const p2 = modalPointsMm[pair.j];
-        const x1 = ox + p1.x * scale, y1 = oy + p1.y * scale;
-        const x2 = ox + p2.x * scale, y2 = oy + p2.y * scale;
-        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-
+    strokeCollisionLinks(ctx, modalPointsMm, overlapPairs, ox, oy, scale, '#ffffff', 1.8);
+    if (overlapPairs.length) {
         ctx.save();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-
-        const label = `-${pair.overlap} мм`;
         ctx.font = '700 10px JetBrains Mono, monospace';
-        const tw = ctx.measureText(label).width + 8;
-        ctx.fillStyle = '#881337';
-        ctx.fillRect(mx - tw / 2, my - 8, tw, 16);
-        ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, mx, my);
+        const widths = new Map();
+        for (const { i, j, overlap } of overlapPairs) {
+            const mx = ox + (modalPointsMm[i].x + modalPointsMm[j].x) * scale / 2;
+            const my = oy + (modalPointsMm[i].y + modalPointsMm[j].y) * scale / 2;
+            const label = `-${overlap} мм`;
+            if (!widths.has(overlap)) widths.set(overlap, ctx.measureText(label).width + 8);
+            const width = widths.get(overlap);
+            ctx.fillStyle = '#881337';
+            ctx.fillRect(mx - width / 2, my - 8, width, 16);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(label, mx, my);
+        }
         ctx.restore();
-    });
+    }
 
     document.getElementById('modalRollCountBadge').textContent = modalPointsMm.length;
 
@@ -2882,17 +2911,20 @@ window.addEventListener('DOMContentLoaded', () => {
         const snapped = applyModalSnapping(pos.mmX, pos.mmY, draggingPointIdx);
         modalPointsMm[draggingPointIdx].x = snapped.x;
         modalPointsMm[draggingPointIdx].y = snapped.y;
-        syncSelectedRollInputs();
-        drawModalEditorCanvas();
+        modalTouchDraw.request();
     }, { passive: false });
 
-    modalCanvas.addEventListener('touchend', () => {
-        if (draggingPointIdx !== -1) {
-            draggingPointIdx = -1;
-            activeSnapGuides = [];
-            drawModalEditorCanvas();
-        }
-    });
+    function finishModalTouch() {
+        if (draggingPointIdx === -1) return;
+        modalTouchDraw.cancel();
+        draggingPointIdx = -1;
+        activeSnapGuides = [];
+        syncSelectedRollInputs();
+        drawModalEditorCanvas();
+    }
+
+    modalCanvas.addEventListener('touchend', finishModalTouch);
+    modalCanvas.addEventListener('touchcancel', finishModalTouch);
 
     modalCanvas.addEventListener('dblclick', (e) => {
         const pos = getMousePosOnModalPallet(e);
