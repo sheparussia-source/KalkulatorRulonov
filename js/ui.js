@@ -512,7 +512,7 @@ let threeCtx = {
 };
 
 function init3DViewer() {
-    if (threeCtx.initialized || typeof THREE === 'undefined') return;
+    if (threeCtx.initialized || threeCtx.unavailable || typeof THREE === 'undefined') return;
     const container = document.getElementById('container3DView');
     if (!container) return;
 
@@ -521,7 +521,18 @@ function init3DViewer() {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, w / h, 10, 15000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+        threeCtx.unavailable = true;
+        const notice = document.createElement('p');
+        notice.setAttribute('role', 'status');
+        notice.className = 'p-4 text-slate-700';
+        notice.textContent = '3D недоступно: браузер не смог запустить WebGL. Расчёты и чертёж 2D работают.';
+        container.replaceChildren(notice);
+        return;
+    }
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     container.appendChild(renderer.domElement);
