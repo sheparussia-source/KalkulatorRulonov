@@ -183,6 +183,7 @@ function initSchemes() {
         if (skipped) console.warn('Пропущены повреждённые схемы паллетирования:', skipped);
     } catch {
         console.warn('Сохранённые схемы паллетирования не удалось прочитать.');
+        try { localStorage.removeItem('rollcalc_custom_schemes_v1'); } catch (_) {}
     }
 }
 

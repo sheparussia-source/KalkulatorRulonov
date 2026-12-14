@@ -62,11 +62,16 @@ function buildDiameterScaleTicks() {
     if (!container) return;
 
     const min = minRollDiameter();
+    const curWidth = container.clientWidth || 0;
     if (container.dataset.diameterMin === String(min)) {
-        layoutDiameterScaleTicks();
+        if (container.dataset.layoutWidth !== String(curWidth)) {
+            container.dataset.layoutWidth = String(curWidth);
+            layoutDiameterScaleTicks();
+        }
         return;
     }
     container.dataset.diameterMin = String(min);
+    container.dataset.layoutWidth = String(curWidth);
     const span = MAX_ROLL_DIAMETER - min;
     const ticks = [{ value: min, label: min + ' мм' }, ...DIAM_SCALE_TICKS.filter(tick => tick.value - min >= 50)];
     const elements = [];
@@ -568,6 +573,11 @@ function init3DViewer() {
         threeCtx.prevY = e.clientY;
     });
 
+    const cameraDraw = frameDraw(() => {
+        update3DCameraPosition();
+        render3DScene();
+    });
+
     window.addEventListener('mousemove', (e) => {
         if (!threeCtx.isDragging) return;
         const dx = e.clientX - threeCtx.prevX;
@@ -577,18 +587,19 @@ function init3DViewer() {
 
         threeCtx.theta -= dx * 0.011;
         threeCtx.phi = Math.max(0.08, Math.min(Math.PI / 2 - 0.02, threeCtx.phi - dy * 0.011));
-        update3DCameraPosition();
-        render3DScene();
+        cameraDraw.request();
     });
 
     window.addEventListener('mouseup', () => {
-        threeCtx.isDragging = false;
+        if (threeCtx.isDragging) {
+            threeCtx.isDragging = false;
+            cameraDraw.cancel();
+            update3DCameraPosition();
+            render3DScene();
+        }
     });
 
-    const touchCameraDraw = frameDraw(() => {
-        update3DCameraPosition();
-        render3DScene();
-    });
+    const touchCameraDraw = cameraDraw;
 
     domEl.addEventListener('touchstart', (e) => {
         if (e.touches.length === 1) {
@@ -617,8 +628,7 @@ function init3DViewer() {
     domEl.addEventListener('wheel', (e) => {
         e.preventDefault();
         threeCtx.radius = Math.max(900, Math.min(6000, threeCtx.radius + e.deltaY * 1.4));
-        update3DCameraPosition();
-        render3DScene();
+        cameraDraw.request();
     }, { passive: false });
 
     update3DCameraPosition();
@@ -1004,9 +1014,18 @@ function generateSchemeCardSVG(scheme) {
     return svg;
 }
 
-function renderSchemeCards() {
+let lastSchemeCardsKey = '';
+
+function renderSchemeCards(force = false) {
     const container = document.getElementById('schemesGridContainer');
     if (!container) return;
+
+    const schemesSig = state.schemes.map(s => `${s.id}:${s.points.length}:${s.maxDiam}`).join(',');
+    const renderKey = `${state.schemeFilter}|${state.palletType}|${state.orientation}|${state.activeSchemeId}|${state.rollDiam}|${state.rollGap}|${schemesSig}`;
+    if (!force && renderKey === lastSchemeCardsKey && container.childElementCount > 0) {
+        return;
+    }
+    lastSchemeCardsKey = renderKey;
 
     function element(tag, classes, text = '') {
         const node = document.createElement(tag);
@@ -1115,6 +1134,32 @@ function renderPiecesInRoll(lengthMeters) {
     const text = piecesLine(lengthMeters, state.printStepMm, state.printStreams);
     el.textContent = text;
     el.hidden = !text;
+}
+
+let pendingVisualCalc = null;
+let last3DGeometryKey = '';
+function flushHeavyVisuals() {
+    const calc = pendingVisualCalc;
+    if (!calc) return;
+    pendingVisualCalc = null;
+    drawTopViewCanvas(calc);
+    const geomKey = `${state.palletType}|${state.orientation}|${state.horizStackType}|${state.activeSchemeId}|${calc.rawD}|${calc.d_core}|${state.rollWidth}|${state.rollGap}|${calc.effectiveTiers}|${state.useInterlayer}|${state.interlayerThickMm}|${calc.geometry.points ? calc.geometry.points.length : 0}|${calc.geometry.collisions ? calc.geometry.collisions.length : 0}|${calc.geometry.error || ''}`;
+    if (geomKey !== last3DGeometryKey || !threeCtx.initialized) {
+        last3DGeometryKey = geomKey;
+        drawSideViewCanvas(calc);
+    }
+    renderSchemeCards();
+    fillPrintCard(calc);
+}
+const heavyVisualDraw = frameDraw(flushHeavyVisuals);
+
+function scheduleHeavyVisuals(calc) {
+    pendingVisualCalc = calc;
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        heavyVisualDraw.request();
+    } else {
+        flushHeavyVisuals();
+    }
 }
 
 function updateBatchCalculationUI(calc, maxAllowedTiers) {
@@ -1409,10 +1454,7 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     }
 
     updateBatchCalculationUI(calc, maxAllowedTiers);
-    drawTopViewCanvas(calc);
-    drawSideViewCanvas(calc);
-    renderSchemeCards();
-    fillPrintCard(calc);
+    scheduleHeavyVisuals(calc);
     if (typeof window !== 'undefined' && window.SHEPAX_ROLLS_UI && typeof window.SHEPAX_ROLLS_UI.syncQuickBar === 'function') {
         window.SHEPAX_ROLLS_UI.syncQuickBar();
     }
@@ -2882,14 +2924,15 @@ window.addEventListener('DOMContentLoaded', () => {
         const snapped = applyModalSnapping(pos.mmX, pos.mmY, draggingPointIdx);
         modalPointsMm[draggingPointIdx].x = snapped.x;
         modalPointsMm[draggingPointIdx].y = snapped.y;
-        syncSelectedRollInputs();
-        drawModalEditorCanvas();
+        modalTouchDraw.request();
     });
 
     window.addEventListener('mouseup', () => {
         if (draggingPointIdx !== -1) {
+            modalTouchDraw.cancel();
             draggingPointIdx = -1;
             activeSnapGuides = [];
+            syncSelectedRollInputs();
             drawModalEditorCanvas();
         }
     });

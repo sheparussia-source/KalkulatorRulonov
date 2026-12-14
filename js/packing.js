@@ -20,10 +20,20 @@ function rollsForBatch(calc) {
 function loadSavedCalcs() {
     try {
         const raw = localStorage.getItem(SAVED_CALCS_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        savedCalcs = Array.isArray(list) ? list.filter(isSavedCalc) : [];
+        if (!raw) {
+            savedCalcs = [];
+            return;
+        }
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list)) {
+            savedCalcs = [];
+            try { localStorage.removeItem(SAVED_CALCS_KEY); } catch (_) {}
+            return;
+        }
+        savedCalcs = list.filter(isSavedCalc);
     } catch (e) {
         savedCalcs = [];
+        try { localStorage.removeItem(SAVED_CALCS_KEY); } catch (_) {}
     }
 }
 
@@ -53,6 +63,11 @@ function loadPackPrices() {
             return;
         }
         const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            state.packPrices = base;
+            try { localStorage.removeItem(PACK_PRICES_KEY); } catch (_) {}
+            return;
+        }
         state.packPrices = {
             pallet: priceOr(parsed.pallet, base.pallet),
             sheet: priceOr(parsed.sheet, base.sheet),
@@ -61,6 +76,7 @@ function loadPackPrices() {
         };
     } catch (e) {
         state.packPrices = base;
+        try { localStorage.removeItem(PACK_PRICES_KEY); } catch (_) {}
     }
 }
 
