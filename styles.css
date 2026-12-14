@@ -1060,7 +1060,7 @@ input[type="range"].diam-slider::-moz-range-track {
     display: none;
 }
 
-.print-sheet h1 {
+.print-sheet h1, .print-sheet .print-title {
     margin: 0 0 18px;
     font-size: 18px;
     font-weight: 700;
