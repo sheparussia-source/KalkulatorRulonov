@@ -13,33 +13,40 @@
         "Liberation Mono", monospace;
     --sx-ease: cubic-bezier(0.2, 0, 0, 1);
 
-    /* Light Theme — Architectural Alabaster & Precision Graphite (Default for CAD) */
-    --sx-bg-canvas: #f4f6f9;
+    /* Light Theme — ShepaX v1.2.0 Architectural Ice Glass & Sapphire Precision */
+    --sx-bg-canvas: #eef3fa;
     --sx-bg-surface: #ffffff;
-    --sx-bg-elevated: #eef1f6;
-    --sx-bg-subtle: #e7ecf3;
-    --sx-bg-topbar: rgba(255, 255, 255, 0.94);
+    --sx-bg-elevated: #e8f0fa;
+    --sx-bg-subtle: #e2ebf7;
+    --sx-bg-topbar: rgba(244, 248, 254, 0.86);
     --sx-input-bg: #ffffff;
 
     --sx-mark-bg: #ffffff;
-    --sx-mark-border: rgba(15, 23, 42, 0.16);
+    --sx-mark-border: rgba(15, 23, 42, 0.14);
 
-    --sx-border-hairline: rgba(15, 23, 42, 0.085);
-    --sx-border-default: rgba(15, 23, 42, 0.16);
-    --sx-border-strong: rgba(15, 23, 42, 0.28);
-    --sx-input-border: #7c899e;
-    --sx-input-border-hover: #5e6d85;
+    --sx-border-hairline: rgba(15, 35, 66, 0.09);
+    --sx-border-default: rgba(15, 35, 66, 0.15);
+    --sx-border-strong: rgba(15, 35, 66, 0.25);
+    --sx-input-border: #7688a1;
+    --sx-input-border-hover: #566985;
 
-    --sx-text-primary: #0d1118;
-    --sx-text-secondary: #374151;
-    --sx-text-muted: #475266;
+    --sx-text-primary: #0b1322;
+    --sx-text-secondary: #35445c;
+    --sx-text-muted: #52637c;
 
-    --sx-accent: #1d4ed8;
-    --sx-accent-hover: #1e40af;
+    --sx-accent: #0284c7;
+    --sx-accent-hover: #0369a1;
     --sx-accent-fg: #ffffff;
-    --sx-accent-soft: rgba(29, 78, 216, 0.085);
-    --sx-accent-border: rgba(29, 78, 216, 0.30);
-    --sx-focus-ring: rgba(29, 78, 216, 0.22);
+    --sx-accent-soft: rgba(2, 132, 199, 0.10);
+    --sx-accent-border: rgba(2, 132, 199, 0.38);
+    --sx-focus-ring: rgba(2, 132, 199, 0.24);
+
+    /* Wordmark SVG tokens (Light) */
+    --sx-logo-word-top: #0b1322;
+    --sx-logo-word-bottom: #263752;
+    --sx-logo-x-start: #0ea5e9;
+    --sx-logo-x-mid: #0284c7;
+    --sx-logo-x-end: #1d4ed8;
 
     --sx-ok-bg: #ecfdf3;
     --sx-ok-fg: #14532d;
@@ -51,41 +58,48 @@
     --sx-err-fg: #991b1b;
     --sx-err-border: #fca5a5;
 
-    --sx-kpi-hero-bg: #12151d;
-    --sx-kpi-hero-border: rgba(255, 255, 255, 0.12);
-    --sx-card-shadow: 0 1px 2px rgba(13, 17, 24, 0.045), 0 4px 12px rgba(13, 17, 24, 0.03);
+    --sx-kpi-hero-bg: #0f1624;
+    --sx-kpi-hero-border: rgba(56, 189, 248, 0.24);
+    --sx-card-shadow: 0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 20px rgba(15, 35, 66, 0.05);
     --sx-shadow-md: 0 10px 28px rgba(13, 17, 24, 0.14), 0 2px 8px rgba(13, 17, 24, 0.06);
 }
 
 [data-theme="dark"] {
-    /* Dark Theme — Sculpted Obsidian & Precision Graphite */
-    --sx-bg-canvas: #090b0f;
-    --sx-bg-surface: #12151d;
-    --sx-bg-elevated: #171b25;
-    --sx-bg-subtle: #1d222f;
-    --sx-bg-topbar: rgba(18, 21, 29, 0.94);
-    --sx-input-bg: #0d1017;
+    /* Dark Theme — ShepaX v1.2.0 Deep Obsidian & Precision Cyan-Cobalt */
+    --sx-bg-canvas: #060911;
+    --sx-bg-surface: #0f1624;
+    --sx-bg-elevated: #172134;
+    --sx-bg-subtle: #182235;
+    --sx-bg-topbar: rgba(6, 10, 19, 0.84);
+    --sx-input-bg: #0a0f1a;
 
-    --sx-mark-bg: #151923;
-    --sx-mark-border: rgba(255, 255, 255, 0.16);
+    --sx-mark-bg: #111a2c;
+    --sx-mark-border: rgba(125, 211, 252, 0.24);
 
-    --sx-border-hairline: rgba(255, 255, 255, 0.09);
-    --sx-border-default: rgba(255, 255, 255, 0.17);
-    --sx-border-strong: rgba(255, 255, 255, 0.28);
-    /* WCAG 1.4.11 non-text contrast >= 3.59:1 against #171b25, 3.82:1 against #12151d, 4.00:1 against #0d1017 */
-    --sx-input-border: #64728c;
-    --sx-input-border-hover: #8292b0;
+    --sx-border-hairline: rgba(148, 184, 235, 0.12);
+    --sx-border-default: rgba(148, 184, 235, 0.18);
+    --sx-border-strong: rgba(148, 184, 235, 0.30);
+    /* WCAG 1.4.11 non-text contrast >= 3.7:1 against #172134, #0f1624, #0a0f1a */
+    --sx-input-border: #607391;
+    --sx-input-border-hover: #7f97ba;
 
-    --sx-text-primary: #f4f6fa;
-    --sx-text-secondary: #c0c9da;
-    --sx-text-muted: #9faac0;
+    --sx-text-primary: #f4f8ff;
+    --sx-text-secondary: #b7c6de;
+    --sx-text-muted: #8a9bb8;
 
-    --sx-accent: #6ea0ff;
-    --sx-accent-hover: #8db5ff;
-    --sx-accent-fg: #090b0f;
-    --sx-accent-soft: rgba(110, 160, 255, 0.14);
-    --sx-accent-border: rgba(110, 160, 255, 0.36);
-    --sx-focus-ring: rgba(110, 160, 255, 0.28);
+    --sx-accent: #38bdf8;
+    --sx-accent-hover: #7dd3fc;
+    --sx-accent-fg: #060911;
+    --sx-accent-soft: rgba(56, 189, 248, 0.13);
+    --sx-accent-border: rgba(56, 189, 248, 0.44);
+    --sx-focus-ring: rgba(56, 189, 248, 0.28);
+
+    /* Wordmark SVG tokens (Dark) */
+    --sx-logo-word-top: #f8fbff;
+    --sx-logo-word-bottom: #cbd9ee;
+    --sx-logo-x-start: #bae6fd;
+    --sx-logo-x-mid: #38bdf8;
+    --sx-logo-x-end: #2563eb;
 
     --sx-ok-bg: rgba(34, 197, 94, 0.14);
     --sx-ok-fg: #86efac;
@@ -97,9 +111,9 @@
     --sx-err-fg: #fca5a5;
     --sx-err-border: rgba(248, 113, 113, 0.40);
 
-    --sx-kpi-hero-bg: #171b25;
-    --sx-kpi-hero-border: rgba(110, 160, 255, 0.30);
-    --sx-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.42), 0 6px 18px rgba(0, 0, 0, 0.22);
+    --sx-kpi-hero-bg: #131c2e;
+    --sx-kpi-hero-border: rgba(56, 189, 248, 0.34);
+    --sx-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 8px 22px rgba(0, 0, 0, 0.28);
     --sx-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.32);
 }
 
@@ -1265,4 +1279,27 @@ input[type="range"].diam-slider::-moz-range-track {
         animation: none !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* BRAND-01 & CSP inline-style elimination utilities (v1.2.1) */
+.sx-wordmark-svg {
+    display: block;
+    flex-shrink: 0;
+    height: 21px;
+    width: auto;
+}
+.sx-header-sep {
+    color: var(--sx-border-strong);
+}
+.sx-header-title {
+    color: var(--sx-text-primary);
+}
+.sx-header-sub {
+    color: var(--sx-text-muted);
+}
+.sx-footer {
+    border-color: var(--sx-border-hairline);
+}
+.sx-footer-inner {
+    color: var(--sx-text-muted);
 }

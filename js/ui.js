@@ -104,7 +104,10 @@ function updateDiameterSliderVisual(currentDiam) {
     const clamped = clampRollDiameter(currentDiam);
     const pct = (clamped - min) / (MAX_ROLL_DIAMETER - min) * 100;
 
-    slider.style.background = `linear-gradient(to right, #2563eb 0%, #2563eb ${pct.toFixed(3)}%, #cbd5e1 ${pct.toFixed(3)}%, #cbd5e1 100%)`;
+    const isDark = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
+    const fillCol = isDark ? '#38bdf8' : '#0284c7';
+    const trackCol = isDark ? '#1e293b' : '#cbd5e1';
+    slider.style.background = `linear-gradient(to right, ${fillCol} 0%, ${fillCol} ${pct.toFixed(3)}%, ${trackCol} ${pct.toFixed(3)}%, ${trackCol} 100%)`;
 
     if (ticksContainer) {
         const items = ticksContainer.querySelectorAll('.diam-tick-item');
@@ -1016,11 +1019,20 @@ function generateSchemeCardSVG(scheme) {
 
 let lastSchemeCardsKey = '';
 
+function buildSchemeCardsSignature() {
+    return state.schemes.map(s => {
+        const pts = s.isCustom && Array.isArray(s.points)
+            ? s.points.map(p => `${Math.round(p.nx * 10000)}:${Math.round(p.ny * 10000)}`).join(';')
+            : s.points.length;
+        return `${s.id}:${s.title || ''}:${s.pallet || ''}:${s.shifted ? 1 : 0}:${s.maxDiam}:${pts}`;
+    }).join(',');
+}
+
 function renderSchemeCards(force = false) {
     const container = document.getElementById('schemesGridContainer');
     if (!container) return;
 
-    const schemesSig = state.schemes.map(s => `${s.id}:${s.points.length}:${s.maxDiam}`).join(',');
+    const schemesSig = buildSchemeCardsSignature();
     const renderKey = `${state.schemeFilter}|${state.palletType}|${state.orientation}|${state.activeSchemeId}|${state.rollDiam}|${state.rollGap}|${schemesSig}`;
     if (!force && renderKey === lastSchemeCardsKey && container.childElementCount > 0) {
         return;
@@ -1138,12 +1150,47 @@ function renderPiecesInRoll(lengthMeters) {
 
 let pendingVisualCalc = null;
 let last3DGeometryKey = '';
+function build3DGeometryKey(calc) {
+    const geom = calc && calc.geometry ? calc.geometry : {};
+    const pts = Array.isArray(geom.points)
+        ? geom.points.map(p => `${Math.round(p.x * 10)}:${Math.round(p.y * 10)}`).join(';')
+        : '';
+    const cols = Array.isArray(geom.collisions)
+        ? geom.collisions.map(c => `${c.i}-${c.j}`).join(';')
+        : '';
+    const tierCounts = Array.isArray(geom.tierCounts) ? geom.tierCounts.join(',') : '';
+    const c3d = typeof document !== 'undefined' ? document.getElementById('container3DView') : null;
+    const cw = c3d ? (c3d.clientWidth || 0) : 0;
+    const ch = c3d ? (c3d.clientHeight || 0) : 0;
+    return [
+        state.palletType,
+        state.orientation,
+        state.horizStackType,
+        state.activeSchemeId,
+        calc.rawD,
+        calc.d_core,
+        state.rollWidth,
+        state.rollGap,
+        calc.effectiveTiers,
+        state.useInterlayer,
+        state.interlayerThickMm,
+        geom.alongLength ? 1 : 0,
+        geom.pyramid ? 1 : 0,
+        calc.totalHeightMm,
+        geom.error || '',
+        tierCounts,
+        cw,
+        ch,
+        pts,
+        cols
+    ].join('|');
+}
 function flushHeavyVisuals() {
     const calc = pendingVisualCalc;
     if (!calc) return;
     pendingVisualCalc = null;
     drawTopViewCanvas(calc);
-    const geomKey = `${state.palletType}|${state.orientation}|${state.horizStackType}|${state.activeSchemeId}|${calc.rawD}|${calc.d_core}|${state.rollWidth}|${state.rollGap}|${calc.effectiveTiers}|${state.useInterlayer}|${state.interlayerThickMm}|${calc.geometry.points ? calc.geometry.points.length : 0}|${calc.geometry.collisions ? calc.geometry.collisions.length : 0}|${calc.geometry.error || ''}`;
+    const geomKey = build3DGeometryKey(calc);
     if (geomKey !== last3DGeometryKey || !threeCtx.initialized) {
         last3DGeometryKey = geomKey;
         drawSideViewCanvas(calc);
