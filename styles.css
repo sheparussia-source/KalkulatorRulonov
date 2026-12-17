@@ -1303,3 +1303,193 @@ input[type="range"].diam-slider::-moz-range-track {
 .sx-footer-inner {
     color: var(--sx-text-muted);
 }
+
+/* ==========================================================================
+   COATINGS / FILM STRUCTURE BLOCK (SHEPAX v1.2.x Unified Precision Styling)
+   ========================================================================== */
+.sx-coat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sx-coat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sx-coat-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.sx-coat-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sx-coat-select {
+    height: 30px;
+    min-width: 120px;
+    cursor: pointer;
+}
+
+.sx-coat-varnish {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--sx-border-default);
+    background-color: var(--sx-bg-surface);
+    color: var(--sx-text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 140ms var(--sx-ease), background-color 140ms var(--sx-ease);
+}
+
+.sx-coat-varnish:hover {
+    border-color: var(--sx-input-border-hover);
+}
+
+.sx-coat-varnish:has(input:checked) {
+    border-color: var(--sx-accent-border);
+    background-color: var(--sx-accent-soft);
+    color: var(--sx-accent);
+}
+
+.sx-coat-checkbox {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--sx-accent);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.sx-coat-checkbox:focus-visible {
+    outline: 2px solid var(--sx-accent);
+    outline-offset: 2px;
+}
+
+.sx-coat-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 9px;
+    border-top: 1px solid var(--sx-border-hairline);
+}
+
+.sx-coat-details[hidden] {
+    display: none;
+}
+
+.sx-coat-table {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Fixed-track 3-column grid keeps Thickness column anchored with zero jump when Mass toggles */
+.sx-coat-grid {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.sx-coat-grid-head {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sx-text-muted);
+    line-height: 1.25;
+}
+
+.sx-coat-colhead {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.sx-coat-colhead[hidden],
+[data-coat-mass][hidden] {
+    display: none !important;
+}
+
+[data-theme="light"] .sx-coat-input:focus,
+[data-theme="light"] .sx-coat-select:focus {
+    border-color: var(--sx-accent) !important;
+    box-shadow: 0 0 0 2.5px var(--sx-focus-ring);
+    outline: none;
+}
+
+.sx-coat-layer {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sx-text-secondary);
+    white-space: nowrap;
+}
+
+.sx-coat-input {
+    height: 30px;
+    line-height: 1.2;
+}
+
+.sx-coat-mass-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 2px;
+}
+
+.sx-coat-mass-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--sx-text-secondary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.sx-coat-mass-toggle:hover {
+    color: var(--sx-text-primary);
+}
+
+.sx-coat-summary {
+    margin: 0;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background-color: var(--sx-accent-soft);
+    border: 1px solid var(--sx-accent-border);
+    color: var(--sx-accent);
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+[data-theme="dark"] .sx-coat-varnish {
+    background-color: var(--sx-input-bg);
+    border-color: var(--sx-input-border);
+}
+
+[data-theme="dark"] .sx-coat-checkbox {
+    color-scheme: dark;
+}
+
+[data-theme="dark"] .sx-coat-varnish:has(input:checked) {
+    background-color: var(--sx-accent-soft);
+    border-color: var(--sx-accent-border);
+}

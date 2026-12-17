@@ -185,38 +185,26 @@ function acceptRollDiameter(diameter) {
     state.rollDiam = clampRollDiameter(diameter);
 }
 
-function coatingDefaults() {
-    return { glueCount: 0, hasVarnish: false, weighCoats: false,
-        coatUm0: 1, coatUm1: 1, coatUm2: 1, coatGsm0: 2, coatGsm1: 2, coatGsm2: 1.5 };
-}
-
-function activeCoats() {
-    return [0, 1, 2].filter(i => i === 2 ? state.hasVarnish : i < state.glueCount);
-}
-
-function webThickness() {
-    return activeCoats().reduce((sum, i) => sum + state['coatUm' + i], positiveOr(state.thicknessMicrons, 0));
-}
-
-function dryCoatMass() {
-    return state.weighCoats ? activeCoats().reduce((sum, i) => sum + state['coatGsm' + i], 0) : 0;
-}
-
-function coatNumber(n) {
-    return Number(n.toFixed(8)).toString().replace('.', ',');
-}
-
 function syncCoatingPanel(reset = false) {
     const active = activeCoats();
-    document.getElementById('filmStructure').value = String(state.glueCount);
-    document.getElementById('hasVarnish').checked = state.hasVarnish;
-    document.getElementById('weighCoats').checked = state.weighCoats;
-    document.getElementById('coatDetails').hidden = !active.length;
+    const detailsEl = document.getElementById('coatDetails');
+    const structEl = document.getElementById('filmStructure');
+    const varnishEl = document.getElementById('hasVarnish');
+    const weighEl = document.getElementById('weighCoats');
+    if (structEl) structEl.value = String(state.glueCount);
+    if (varnishEl) varnishEl.checked = state.hasVarnish;
+    if (weighEl) weighEl.checked = state.weighCoats;
+    if (detailsEl) {
+        detailsEl.hidden = !active.length;
+        if (detailsEl.classList) detailsEl.classList.toggle('has-mass', Boolean(state.weighCoats));
+    }
     document.querySelectorAll('[data-coat-mass]').forEach(el => { el.hidden = !state.weighCoats; });
     for (const i of [0, 1, 2]) {
-        document.getElementById('coatRow' + i).hidden = !active.includes(i);
+        const rowEl = document.getElementById('coatRow' + i);
+        if (rowEl) rowEl.hidden = !active.includes(i);
         if (reset) for (const key of ['coatUm' + i, 'coatGsm' + i]) {
-            document.getElementById(key).value = coatNumber(state[key]);
+            const inputEl = document.getElementById(key);
+            if (inputEl) inputEl.value = coatNumber(state[key]);
         }
     }
 }
@@ -246,7 +234,8 @@ function calculateAll() {
     state.rollLength = lengthMeters;
 
     const areaSqM = lengthMeters * (B / 1000) * layers;
-    const netWeightKg = (areaSqM * state.thicknessMicrons * rho + areaSqM * dryCoatMass()) / 1000;
+    const filmThicknessUm = positiveOr(state.thicknessMicrons, 0);
+    const netWeightKg = (areaSqM * filmThicknessUm * rho + areaSqM * dryCoatMass()) / 1000;
 
     const coreCrossSectionMm2 = (Math.PI / 4) * (d_core * d_core - d_inner * d_inner);
     const coreVolumeCm3 = (coreCrossSectionMm2 * B) / 1000;
@@ -1345,8 +1334,15 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     const singleCoreEl = document.getElementById('lblSingleCoreWeight');
     if (singleCoreEl) singleCoreEl.textContent = `${calc.coreWeightKg.toFixed(2)} кг`;
 
-    document.getElementById('coatTotal').textContent = 'Полотно: ' + coatNumber(calc.h_um) + ' мкм' +
-        (state.weighCoats ? ' · Добавлено к массе: ' + coatNumber(dryCoatMass() * calc.areaSqM / 1000) + ' кг' : '');
+    const coatTotalEl = document.getElementById('coatTotal');
+    if (coatTotalEl) {
+        const extraGsm = dryCoatMass();
+        const addedKg = (extraGsm * calc.areaSqM) / 1000;
+        coatTotalEl.textContent = 'Полотно: ' + coatNumber(calc.h_um) + ' мкм' +
+            (state.weighCoats
+                ? ' · Масса покрытий: +' + formatCoatMassKg(addedKg) + ' кг (+' + coatNumber(extraGsm) + ' г/м²)'
+                : '');
+    }
     const effThickEl = document.getElementById('lblEffectiveThickness');
     if (effThickEl) {
         effThickEl.textContent = calc.layers > 1
@@ -2499,7 +2495,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const start = el.selectionStart == null ? el.value.length : el.selectionStart;
             const end = el.selectionEnd == null ? el.value.length : el.selectionEnd;
             const next = el.value.slice(0, start) + '.' + el.value.slice(end);
-            if ((next.match(/\./g) || []).length > 1) return;
+            if ((next.match(/[.,]/g) || []).length > 1) return;
             writeInputValue(el, next, start + 1);
         });
         el.addEventListener('beforeinput', (e) => {
@@ -2656,12 +2652,30 @@ window.addEventListener('DOMContentLoaded', () => {
 
     syncCoatingPanel(true);
     document.getElementById('filmStructure').addEventListener('change', e => {
-        applyThicknessLike('glueCount')(Number(e.target.value));
+        const nextGlue = Number(e.target.value);
+        if (state.glueCount === nextGlue) return;
+        state.glueCount = nextGlue;
         syncCoatingPanel();
+        if (state.lockMode === 'length') {
+            const targetLen = state.exactLockedLength || state.rollLength;
+            setLengthAndRecalcDiam(targetLen, true);
+        } else {
+            acceptRollDiameter(state.rollDiam);
+            updateUI();
+        }
     });
     document.getElementById('hasVarnish').addEventListener('change', e => {
-        applyThicknessLike('hasVarnish')(e.target.checked);
+        const nextVarnish = e.target.checked;
+        if (state.hasVarnish === nextVarnish) return;
+        state.hasVarnish = nextVarnish;
         syncCoatingPanel();
+        if (state.lockMode === 'length') {
+            const targetLen = state.exactLockedLength || state.rollLength;
+            setLengthAndRecalcDiam(targetLen, true);
+        } else {
+            acceptRollDiameter(state.rollDiam);
+            updateUI();
+        }
     });
     document.getElementById('weighCoats').addEventListener('change', e => {
         state.weighCoats = e.target.checked;
@@ -2671,7 +2685,7 @@ window.addEventListener('DOMContentLoaded', () => {
     for (const i of [0, 1, 2]) {
         for (const key of ['coatUm' + i, 'coatGsm' + i]) {
             bindCheckedNumber(document.getElementById(key), {
-                min: 0, max: 2000, allowZero: key.startsWith('coatGsm'),
+                min: 0, max: 2000, allowZero: key.startsWith('coatGsm'), capHigh: true,
                 display: () => coatNumber(state[key]),
                 onValid: key.startsWith('coatUm') ? applyThicknessLike(key) : v => {
                     state[key] = v;

@@ -283,7 +283,13 @@
                     <!-- Толщина материала (мкм) и Ширина рулона (мм) -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60">
-                            <label for="inputThickness" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Толщина плёнок</label>
+                            <div class="flex items-center justify-between gap-1.5 mb-1 min-h-[18px]">
+                                <label for="inputThickness" class="text-xs font-semibold uppercase tracking-wider text-slate-600">Толщина плёнок</label>
+                                <button type="button" class="sx-help-trigger"
+                                    aria-label="Справка: что вводится в толщину плёнок"
+                                    data-help-title="Толщина плёнок"
+                                    data-help="Указывайте суммарную толщину только полимерных плёнок в структуре (без клея и лака). Для дуплекса и триплекса толщина клеевых слоёв и лака задаётся отдельно в блоке «Структура» ниже.">?</button>
+                            </div>
                             <div class="flex items-center gap-1.5">
                                 <input type="text" inputmode="decimal" id="inputThickness" min="0.01" max="2000" step="0.01" value="50"
                                     class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -299,7 +305,9 @@
                         </div>
 
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60">
-                            <label for="inputWidth" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Ширина рулона (B)</label>
+                            <div class="flex items-center justify-between gap-1.5 mb-1 min-h-[18px]">
+                                <label for="inputWidth" class="text-xs font-semibold uppercase tracking-wider text-slate-600">Ширина рулона (B)</label>
+                            </div>
                             <div class="flex items-center gap-1.5">
                                 <input type="text" inputmode="decimal" id="inputWidth" min="1" max="3000" step="1" value="500"
                                     class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -314,47 +322,85 @@
                         </div>
                     </div>
 
-                    <section class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2 text-xs text-slate-600" aria-label="Структура материала">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="filmStructure" class="font-semibold uppercase tracking-wider">Структура</label>
-                            <select class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-900" id="filmStructure">
-                                <option value="0">Моноплёнка</option>
-                                <option value="1">Дуплекс</option>
-                                <option value="2">Триплекс</option>
-                            </select>
+                    <section class="sx-coat-card bg-slate-50 p-3 rounded-xl border border-slate-200/60" aria-label="Структура материала">
+                        <div class="sx-coat-head">
+                            <div class="sx-coat-title-wrap">
+                                <label for="filmStructure" class="text-xs font-semibold uppercase tracking-wider text-slate-600">Структура</label>
+                                <button type="button" class="sx-help-trigger"
+                                    aria-label="Справка: как учитываются клей и лак"
+                                    data-help-title="Учёт клея и лака"
+                                    data-help="Моноплёнка — без клея, дуплекс — 1 слой клея, триплекс — 2 независимых слоя клея. Лак можно включить для любой структуры. Толщина всех активных слоёв всегда суммируется с толщиной плёнок при расчёте диаметра и метража.">?</button>
+                            </div>
+                            <div class="sx-coat-controls">
+                                <select class="sx-coat-select bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" id="filmStructure">
+                                    <option value="0">Моноплёнка</option>
+                                    <option value="1">Дуплекс</option>
+                                    <option value="2">Триплекс</option>
+                                </select>
+                                <label class="sx-coat-varnish" for="hasVarnish">
+                                    <input id="hasVarnish" type="checkbox" class="sx-coat-checkbox">
+                                    <span>Лак</span>
+                                </label>
+                            </div>
                         </div>
-                        <p>Выше укажите сумму толщин плёнок без клея и лака.</p>
-                        <label class="flex items-center gap-2 cursor-pointer"><input id="hasVarnish" type="checkbox"> Продукт с лаком</label>
-                        <div id="coatDetails" hidden>
-                            <div class="space-y-2">
-                                <label class="flex items-center gap-2 cursor-pointer"><input id="weighCoats" type="checkbox"> Учитывать массу клея и лака</label>
-                                <div class="grid grid-cols-3 gap-1.5 font-semibold">
-                                    <span>Слой</span><span>Толщина, мкм</span><span data-coat-mass hidden>Сухой расход, г/м²</span>
+
+                        <div id="coatDetails" class="sx-coat-details" hidden>
+                            <div class="sx-coat-table">
+                                <div class="sx-coat-grid sx-coat-grid-head">
+                                    <span>Слой</span>
+                                    <span class="sx-coat-colhead">
+                                        <span>Толщина, мкм</span>
+                                        <button type="button" class="sx-help-trigger"
+                                            aria-label="Справка: чем толщина отличается от сухого расхода"
+                                            data-help-title="Толщина и сухой расход"
+                                            data-help="Толщина (мкм) увеличивает общую толщину полотна и влияет на диаметр и метраж рулона. Сухой расход (г/м²) задаёт массу сухого остатка на 1 м² полотна и влияет на вес рулона, поддона и партии. Расход ориентировочный — уточняйте по техкарте.">?</button>
+                                    </span>
+                                    <span class="sx-coat-colhead" data-coat-mass hidden>Сухой расход, г/м²</span>
                                 </div>
-                        <div id="coatRow0" hidden>
-                            <div class="grid grid-cols-3 gap-1.5 items-center">
-                                <span>Клей 1</span>
-                                <input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 1, мкм" id="coatUm0" type="text" inputmode="decimal" value="1">
-                                <div data-coat-mass hidden><input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 1, сухой расход в г/м²" id="coatGsm0" type="text" inputmode="decimal" value="2"></div>
+
+                                <div id="coatRow0" hidden>
+                                    <div class="sx-coat-grid">
+                                        <span class="sx-coat-layer">Клей 1</span>
+                                        <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 1, мкм" id="coatUm0" type="text" inputmode="decimal" value="1">
+                                        <div data-coat-mass hidden>
+                                            <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 1, сухой расход в г/м²" id="coatGsm0" type="text" inputmode="decimal" value="2">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="coatRow1" hidden>
+                                    <div class="sx-coat-grid">
+                                        <span class="sx-coat-layer">Клей 2</span>
+                                        <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 2, мкм" id="coatUm1" type="text" inputmode="decimal" value="1">
+                                        <div data-coat-mass hidden>
+                                            <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 2, сухой расход в г/м²" id="coatGsm1" type="text" inputmode="decimal" value="2">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="coatRow2" hidden>
+                                    <div class="sx-coat-grid">
+                                        <span class="sx-coat-layer">Лак</span>
+                                        <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Лак, мкм" id="coatUm2" type="text" inputmode="decimal" value="1">
+                                        <div data-coat-mass hidden>
+                                            <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Лак, сухой расход в г/м²" id="coatGsm2" type="text" inputmode="decimal" value="1,5">
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                        <div id="coatRow1" hidden>
-                            <div class="grid grid-cols-3 gap-1.5 items-center">
-                                <span>Клей 2</span>
-                                <input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 2, мкм" id="coatUm1" type="text" inputmode="decimal" value="1">
-                                <div data-coat-mass hidden><input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 2, сухой расход в г/м²" id="coatGsm1" type="text" inputmode="decimal" value="2"></div>
+
+                            <div class="sx-coat-mass-row">
+                                <label class="sx-coat-mass-toggle" for="weighCoats">
+                                    <input id="weighCoats" type="checkbox" class="sx-coat-checkbox">
+                                    <span>Учитывать массу клея и лака</span>
+                                </label>
+                                <button type="button" class="sx-help-trigger"
+                                    aria-label="Справка: как работает переключатель учёта массы"
+                                    data-help-title="Учёт массы покрытий"
+                                    data-help="По умолчанию выключен: клей и лак учитываются только по толщине (диаметр и метраж). При включении к весу рулона добавляется масса активных слоёв по сухому расходу (г/м²), что пересчитывает вес поддона, допустимое число ярусов и партию.">?</button>
                             </div>
-                        </div>
-                        <div id="coatRow2" hidden>
-                            <div class="grid grid-cols-3 gap-1.5 items-center">
-                                <span>Лак</span>
-                                <input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Лак, мкм" id="coatUm2" type="text" inputmode="decimal" value="1">
-                                <div data-coat-mass hidden><input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Лак, сухой расход в г/м²" id="coatGsm2" type="text" inputmode="decimal" value="1.5"></div>
-                            </div>
-                        </div>
-                                <p data-coat-mass hidden>Расход ориентировочный. Уточните по техкарте на 1 м² полотна.</p>
-                                <p id="coatTotal" class="font-bold text-blue-700" aria-live="polite"></p>
-                            </div>
+
+                            <p id="coatTotal" class="sx-coat-summary mono" aria-live="polite"></p>
                         </div>
                     </section>
 

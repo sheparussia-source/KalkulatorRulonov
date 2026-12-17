@@ -107,15 +107,24 @@
   }
 
   function buildSummaryText() {
+    var coats = typeof activeCoats === 'function' ? activeCoats() : [];
     var lines = [
       'SHEPAX · Калькулятор рулонов',
-      'Рулон: Ø ' + state.rollDiam + ' мм | Ширина ' + state.rollWidth + ' мм | Толщина полотна ' + coatNumber(webThickness()) + ' мкм (' + textOf('lblEffectiveThickness') + ')',
+      'Рулон: Ø ' + state.rollDiam + ' мм | Ширина ' + state.rollWidth + ' мм | Толщина полотна ' + coatNumber(webThickness()) + ' мкм (' + textOf('lblEffectiveThickness') + ')'
+    ];
+    if (coats.length) {
+      lines.push(
+        'Структура: ' + coatingStructureLabel() + ' (' + coatingCompositionText()
+        + (state.weighCoats ? ' | масса покрытий: +' + coatNumber(dryCoatMass()) + ' г/м²' : ' | без учёта массы покрытий') + ')'
+      );
+    }
+    lines.push(
       'Метраж: ' + textOf('resRollLength') + ' пог. м | Площадь: ' + textOf('resRollArea') + ' м² | Вес нетто/брутто: ' + textOf('resRollNetWeightMain') + ' / ' + textOf('resRollGrossWeight') + ' кг',
       'Паллета: ' + textOf('lblCanvasPalletDim') + ' | ' + textOf('badgeActiveSchemeName') + ' | ' + textOf('resTotalRolls') + ' шт (' + textOf('resRollsBreakdown') + ') | Брутто: ' + textOf('resPalletGrossWeight') + ' кг | ' + textOf('lblTotalPalletHeight'),
       'Партия: ' + textOf('batchTotalRolls') + ' рул. | ' + (textOf('batchTotalPallets') === '—'
         ? textOf('batchFullPalletsBreakdown')
         : textOf('batchTotalPallets') + ' палл. (' + textOf('batchFullPalletsBreakdown') + ') | Вес брутто: ' + textOf('batchTotalGrossKg') + ' кг')
-    ];
+    );
     var limits = textOf('palletLimitsStatusText');
     var layout = document.getElementById('overhangWarningBanner');
     var warnings = [

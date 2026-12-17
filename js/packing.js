@@ -187,8 +187,14 @@ function parameterLines(calc) {
     const packNote = state.useInterlayer ? 'с прокладками' : 'без прокладок';
     const scheme = state.schemes.find(s => s.id === state.activeSchemeId);
     const schemeLine = (state.orientation === 'vertical' && scheme) ? scheme.title : 'Горизонтальная укладка';
+    const coats = typeof activeCoats === 'function' ? activeCoats() : [];
+    const coatingLine = coats.length
+        ? coatingStructureLabel() + ': ' + coatingCompositionText()
+            + (state.weighCoats ? ' · +' + coatNumber(dryCoatMass()) + ' г/м²' : ' · без массы покрытий')
+        : '';
     return [
         'Ø ' + formatMeasure(calc.D) + ' мм · ' + formatMeasure(state.rollWidth) + ' мм · ' + formatMeasure(calc.h_um) + ' мкм',
+        ...(coatingLine ? [coatingLine] : []),
         size + ' · ' + orient + ' · ' + calc.effectiveTiers + ' яр. · ' + packNote,
         schemeLine,
         orderLabel() + ' · выс. ' + Math.round(calc.totalHeightMm).toLocaleString('ru-RU') + ' мм',
