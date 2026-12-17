@@ -283,7 +283,7 @@
                     <!-- Толщина материала (мкм) и Ширина рулона (мм) -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60">
-                            <label for="inputThickness" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Толщина 1 слоя</label>
+                            <label for="inputThickness" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Толщина плёнок</label>
                             <div class="flex items-center gap-1.5">
                                 <input type="text" inputmode="decimal" id="inputThickness" min="0.01" max="2000" step="0.01" value="50"
                                     class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -313,6 +313,50 @@
                             </div>
                         </div>
                     </div>
+
+                    <section class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2 text-xs text-slate-600" aria-label="Структура материала">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="filmStructure" class="font-semibold uppercase tracking-wider">Структура</label>
+                            <select class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-900" id="filmStructure">
+                                <option value="0">Моноплёнка</option>
+                                <option value="1">Дуплекс</option>
+                                <option value="2">Триплекс</option>
+                            </select>
+                        </div>
+                        <p>Выше укажите сумму толщин плёнок без клея и лака.</p>
+                        <label class="flex items-center gap-2 cursor-pointer"><input id="hasVarnish" type="checkbox"> Продукт с лаком</label>
+                        <div id="coatDetails" hidden>
+                            <div class="space-y-2">
+                                <label class="flex items-center gap-2 cursor-pointer"><input id="weighCoats" type="checkbox"> Учитывать массу клея и лака</label>
+                                <div class="grid grid-cols-3 gap-1.5 font-semibold">
+                                    <span>Слой</span><span>Толщина, мкм</span><span data-coat-mass hidden>Сухой расход, г/м²</span>
+                                </div>
+                        <div id="coatRow0" hidden>
+                            <div class="grid grid-cols-3 gap-1.5 items-center">
+                                <span>Клей 1</span>
+                                <input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 1, мкм" id="coatUm0" type="text" inputmode="decimal" value="1">
+                                <div data-coat-mass hidden><input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 1, сухой расход в г/м²" id="coatGsm0" type="text" inputmode="decimal" value="2"></div>
+                            </div>
+                        </div>
+                        <div id="coatRow1" hidden>
+                            <div class="grid grid-cols-3 gap-1.5 items-center">
+                                <span>Клей 2</span>
+                                <input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 2, мкм" id="coatUm1" type="text" inputmode="decimal" value="1">
+                                <div data-coat-mass hidden><input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Клей 2, сухой расход в г/м²" id="coatGsm1" type="text" inputmode="decimal" value="2"></div>
+                            </div>
+                        </div>
+                        <div id="coatRow2" hidden>
+                            <div class="grid grid-cols-3 gap-1.5 items-center">
+                                <span>Лак</span>
+                                <input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Лак, мкм" id="coatUm2" type="text" inputmode="decimal" value="1">
+                                <div data-coat-mass hidden><input class="mono w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm" aria-label="Лак, сухой расход в г/м²" id="coatGsm2" type="text" inputmode="decimal" value="1.5"></div>
+                            </div>
+                        </div>
+                                <p data-coat-mass hidden>Расход ориентировочный. Уточните по техкарте на 1 м² полотна.</p>
+                                <p id="coatTotal" class="font-bold text-blue-700" aria-live="polite"></p>
+                            </div>
+                        </div>
+                    </section>
 
                     <!-- Шаг печати (мм) и количество ручьев -->
                     <div class="bg-sky-50/60 p-3.5 rounded-xl border border-sky-200/80 space-y-2.5">

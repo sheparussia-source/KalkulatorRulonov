@@ -72,7 +72,7 @@
   function syncQuickBar() {
     var d = state.rollDiam;
     var b = state.rollWidth;
-    var h = state.thicknessMicrons;
+    var h = coatNumber(webThickness());
     var len = textOf('resRollLength');
     var area = textOf('resRollArea');
     var gross = textOf('resRollGrossWeight');
@@ -109,7 +109,7 @@
   function buildSummaryText() {
     var lines = [
       'SHEPAX · Калькулятор рулонов',
-      'Рулон: Ø ' + state.rollDiam + ' мм | Ширина ' + state.rollWidth + ' мм | Толщина ' + state.thicknessMicrons + ' мкм (' + textOf('lblEffectiveThickness') + ')',
+      'Рулон: Ø ' + state.rollDiam + ' мм | Ширина ' + state.rollWidth + ' мм | Толщина полотна ' + coatNumber(webThickness()) + ' мкм (' + textOf('lblEffectiveThickness') + ')',
       'Метраж: ' + textOf('resRollLength') + ' пог. м | Площадь: ' + textOf('resRollArea') + ' м² | Вес нетто/брутто: ' + textOf('resRollNetWeightMain') + ' / ' + textOf('resRollGrossWeight') + ' кг',
       'Паллета: ' + textOf('lblCanvasPalletDim') + ' | ' + textOf('badgeActiveSchemeName') + ' | ' + textOf('resTotalRolls') + ' шт (' + textOf('resRollsBreakdown') + ') | Брутто: ' + textOf('resPalletGrossWeight') + ' кг | ' + textOf('lblTotalPalletHeight'),
       'Партия: ' + textOf('batchTotalRolls') + ' рул. | ' + (textOf('batchTotalPallets') === '—'

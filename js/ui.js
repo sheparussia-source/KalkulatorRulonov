@@ -133,6 +133,7 @@ const state = {
     coreInnerDiam: 76,
     coreWall: 8,
     coreDensity: 0.72,
+    ...coatingDefaults(),
     thicknessMicrons: 50,
     windingLayers: 1,
     rollWidth: 500,
@@ -184,12 +185,48 @@ function acceptRollDiameter(diameter) {
     state.rollDiam = clampRollDiameter(diameter);
 }
 
+function coatingDefaults() {
+    return { glueCount: 0, hasVarnish: false, weighCoats: false,
+        coatUm0: 1, coatUm1: 1, coatUm2: 1, coatGsm0: 2, coatGsm1: 2, coatGsm2: 1.5 };
+}
+
+function activeCoats() {
+    return [0, 1, 2].filter(i => i === 2 ? state.hasVarnish : i < state.glueCount);
+}
+
+function webThickness() {
+    return activeCoats().reduce((sum, i) => sum + state['coatUm' + i], positiveOr(state.thicknessMicrons, 0));
+}
+
+function dryCoatMass() {
+    return state.weighCoats ? activeCoats().reduce((sum, i) => sum + state['coatGsm' + i], 0) : 0;
+}
+
+function coatNumber(n) {
+    return Number(n.toFixed(8)).toString().replace('.', ',');
+}
+
+function syncCoatingPanel(reset = false) {
+    const active = activeCoats();
+    document.getElementById('filmStructure').value = String(state.glueCount);
+    document.getElementById('hasVarnish').checked = state.hasVarnish;
+    document.getElementById('weighCoats').checked = state.weighCoats;
+    document.getElementById('coatDetails').hidden = !active.length;
+    document.querySelectorAll('[data-coat-mass]').forEach(el => { el.hidden = !state.weighCoats; });
+    for (const i of [0, 1, 2]) {
+        document.getElementById('coatRow' + i).hidden = !active.includes(i);
+        if (reset) for (const key of ['coatUm' + i, 'coatGsm' + i]) {
+            document.getElementById(key).value = coatNumber(state[key]);
+        }
+    }
+}
+
 function calculateAll() {
     const d_inner = state.coreInnerDiam;
     const wall = state.coreWall > 0 ? state.coreWall : 0;
     const d_core = d_inner + 2 * wall;
     const D = state.rollDiam;
-    const h_um = positiveOr(state.thicknessMicrons, 0);
+    const h_um = webThickness();
     const layers = Math.max(1, state.windingLayers);
     const effective_h_um = h_um * layers;
     const B = positiveOr(state.rollWidth, 0);
@@ -209,7 +246,7 @@ function calculateAll() {
     state.rollLength = lengthMeters;
 
     const areaSqM = lengthMeters * (B / 1000) * layers;
-    const netWeightKg = (areaSqM * h_um * rho) / 1000;
+    const netWeightKg = (areaSqM * state.thicknessMicrons * rho + areaSqM * dryCoatMass()) / 1000;
 
     const coreCrossSectionMm2 = (Math.PI / 4) * (d_core * d_core - d_inner * d_inner);
     const coreVolumeCm3 = (coreCrossSectionMm2 * B) / 1000;
@@ -1308,16 +1345,18 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     const singleCoreEl = document.getElementById('lblSingleCoreWeight');
     if (singleCoreEl) singleCoreEl.textContent = `${calc.coreWeightKg.toFixed(2)} кг`;
 
+    document.getElementById('coatTotal').textContent = 'Полотно: ' + coatNumber(calc.h_um) + ' мкм' +
+        (state.weighCoats ? ' · Добавлено к массе: ' + coatNumber(dryCoatMass() * calc.areaSqM / 1000) + ' кг' : '');
     const effThickEl = document.getElementById('lblEffectiveThickness');
     if (effThickEl) {
         effThickEl.textContent = calc.layers > 1
-            ? `В витке: ${calc.effective_h_um} мкм (${calc.layers}×${calc.h_um})`
-            : `В витке: ${calc.h_um} мкм`;
+            ? `В витке: ${coatNumber(calc.effective_h_um)} мкм (${calc.layers}×${coatNumber(calc.h_um)})`
+            : `В витке: ${coatNumber(calc.h_um)} мкм`;
     }
 
     document.getElementById('resRollArea').textContent = calc.areaSqM.toFixed(1);
     const layerBadge = calc.layers > 1 ? ` ×${calc.layers}сл` : '';
-    document.getElementById('resRollSpecSub').textContent = `${state.rollWidth}мм × ${state.thicknessMicrons}мкм${layerBadge}`;
+    document.getElementById('resRollSpecSub').textContent = `${state.rollWidth}мм × ${coatNumber(calc.h_um)}мкм${layerBadge}`;
 
     document.getElementById('resRollLength').textContent = formatRollMeters(calc.lengthMeters);
 
@@ -1514,7 +1553,7 @@ function setLengthAndRecalcDiam(lengthMetersVal, skipLengthInputSync = false, sk
     let L = Number(lengthMetersVal);
     if (!(L > 0)) L = 0;
     const d_core = state.coreInnerDiam + 2 * (state.coreWall > 0 ? state.coreWall : 0);
-    const effective_h_um = positiveOr(state.thicknessMicrons, 0) * Math.max(1, state.windingLayers);
+    const effective_h_um = webThickness() * Math.max(1, state.windingLayers);
     const minD = minRollDiameter();
     let preciseD = clampRollDiameter(state.rollDiam || minD);
     let capped = false;
@@ -1552,7 +1591,7 @@ function setNetWeightAndRecalc(targetNetKg) {
     const B = positiveOr(state.rollWidth, 0);
     const rho = positiveOr(state.density, 0);
     if (!(m_net > 0) || !(h_um > 0) || !(B > 0) || !(rho > 0)) return;
-    const requiredLengthM = (m_net * 1000000) / (B * layers * h_um * rho);
+    const requiredLengthM = (m_net * 1000000) / (B * layers * (h_um * rho + dryCoatMass()));
     setLengthAndRecalcDiam(requiredLengthM, false, true);
 }
 
@@ -2615,6 +2654,33 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    syncCoatingPanel(true);
+    document.getElementById('filmStructure').addEventListener('change', e => {
+        applyThicknessLike('glueCount')(Number(e.target.value));
+        syncCoatingPanel();
+    });
+    document.getElementById('hasVarnish').addEventListener('change', e => {
+        applyThicknessLike('hasVarnish')(e.target.checked);
+        syncCoatingPanel();
+    });
+    document.getElementById('weighCoats').addEventListener('change', e => {
+        state.weighCoats = e.target.checked;
+        syncCoatingPanel();
+        updateUI();
+    });
+    for (const i of [0, 1, 2]) {
+        for (const key of ['coatUm' + i, 'coatGsm' + i]) {
+            bindCheckedNumber(document.getElementById(key), {
+                min: 0, max: 2000, allowZero: key.startsWith('coatGsm'),
+                display: () => coatNumber(state[key]),
+                onValid: key.startsWith('coatUm') ? applyThicknessLike(key) : v => {
+                    state[key] = v;
+                    updateUI();
+                }
+            });
+        }
+    }
+
     bindCheckedNumber(document.getElementById('inputThickness'), {
         min: 0.01,
         max: 2000,
@@ -2868,6 +2934,8 @@ window.addEventListener('DOMContentLoaded', () => {
         state.coreInnerDiam = 76;
         state.coreWall = 8;
         state.coreDensity = 0.72;
+        Object.assign(state, coatingDefaults());
+        syncCoatingPanel(true);
         state.thicknessMicrons = 50;
         state.windingLayers = 1;
         state.rollWidth = 500;

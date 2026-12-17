@@ -10,7 +10,12 @@ function fillPrintCard(calc) {
     set('printLength', formatRollMeters(calc.lengthMeters) + ' пог. м');
     set('printWidth', state.rollWidth + ' мм');
     const layerNote = calc.layers > 1 ? ' × ' + calc.layers + ' сл.' : '';
-    set('printThickness', state.thicknessMicrons + ' мкм' + layerNote);
+    const coats = activeCoats();
+    const composition = coats.map(i => (i === 2 ? 'лак' : 'клей ' + (i + 1)) + ' ' + coatNumber(state['coatUm' + i]));
+    const massNote = state.weighCoats ? ' · +' + coatNumber(dryCoatMass()) + ' г/м²' : ' · без массы покрытий';
+    set('printThickness', coats.length
+        ? [coatNumber(state.thicknessMicrons), ...composition].join(' + ') + ' = ' + coatNumber(calc.h_um) + ' мкм' + layerNote + massNote
+        : state.thicknessMicrons + ' мкм' + layerNote);
     set('printDiameter', calc.D + ' мм');
     set('printArea', calc.areaSqM.toFixed(1) + ' м²');
     set('printNet', calc.netWeightKg.toFixed(2) + ' кг');

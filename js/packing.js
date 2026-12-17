@@ -188,7 +188,7 @@ function parameterLines(calc) {
     const scheme = state.schemes.find(s => s.id === state.activeSchemeId);
     const schemeLine = (state.orientation === 'vertical' && scheme) ? scheme.title : 'Горизонтальная укладка';
     return [
-        'Ø ' + formatMeasure(calc.D) + ' мм · ' + formatMeasure(state.rollWidth) + ' мм · ' + formatMeasure(state.thicknessMicrons) + ' мкм',
+        'Ø ' + formatMeasure(calc.D) + ' мм · ' + formatMeasure(state.rollWidth) + ' мм · ' + formatMeasure(calc.h_um) + ' мкм',
         size + ' · ' + orient + ' · ' + calc.effectiveTiers + ' яр. · ' + packNote,
         schemeLine,
         orderLabel() + ' · выс. ' + Math.round(calc.totalHeightMm).toLocaleString('ru-RU') + ' мм',
