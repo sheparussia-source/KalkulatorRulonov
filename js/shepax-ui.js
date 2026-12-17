@@ -202,6 +202,18 @@
       if (top + p.height > window.innerHeight - gap && r.top - p.height - gap >= gap) {
         top = r.top - p.height - gap;
       }
+      var card = active.closest('.sx-coat-card');
+      if (card) {
+        var bounds = card.getBoundingClientRect();
+        if (bounds.right + gap + p.width <= document.documentElement.clientWidth - gap) {
+          left = bounds.right + gap;
+          top = (r.top + r.bottom - p.height) / 2;
+        } else if (bounds.top >= p.height + 2 * gap) {
+          top = bounds.top - p.height - gap;
+        } else if (bounds.bottom + p.height + 2 * gap <= window.innerHeight) {
+          top = bounds.bottom + gap;
+        }
+      }
       pop.style.left = Math.max(gap, left) + 'px';
       pop.style.top = Math.max(gap, Math.min(top, window.innerHeight - p.height - gap)) + 'px';
     }

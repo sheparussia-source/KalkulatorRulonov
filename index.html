@@ -329,7 +329,7 @@
                                 <button type="button" class="sx-help-trigger"
                                     aria-label="Справка: как учитываются клей и лак"
                                     data-help-title="Учёт клея и лака"
-                                    data-help="Моноплёнка — без клея, дуплекс — 1 слой клея, триплекс — 2 независимых слоя клея. Лак можно включить для любой структуры. Толщина всех активных слоёв всегда суммируется с толщиной плёнок при расчёте диаметра и метража.">?</button>
+                                    data-help="Моноплёнка без клея. В дуплексе клей 1 соединяет плёнки 1 и 2. В триплексе клей 2 дополнительно соединяет плёнки 2 и 3. Лак можно включить для любой структуры. Толщина всех активных слоёв всегда суммируется с толщиной плёнок при расчёте диаметра и метража.">?</button>
                             </div>
                             <div class="sx-coat-controls">
                                 <select class="sx-coat-select bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none" id="filmStructure">
@@ -356,12 +356,14 @@
                                             data-help="Толщина (мкм) увеличивает общую толщину полотна и влияет на диаметр и метраж рулона. Сухой расход (г/м²) задаёт массу сухого остатка на 1 м² полотна и влияет на вес рулона, поддона и партии. Расход ориентировочный — уточняйте по техкарте.">?</button>
                                     </span>
                                     <span class="sx-coat-colhead" data-coat-mass hidden>Сухой расход, г/м²</span>
+                                    <span class="sx-coat-colhead sx-coat-delta">Общий прирост</span>
                                 </div>
 
                                 <div id="coatRow0" hidden>
                                     <div class="sx-coat-grid">
                                         <span class="sx-coat-layer">Клей 1</span>
                                         <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 1, мкм" id="coatUm0" type="text" inputmode="decimal" value="1">
+                                        <span class="sx-coat-delta mono" id="coatDelta0"></span>
                                         <div data-coat-mass hidden>
                                             <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 1, сухой расход в г/м²" id="coatGsm0" type="text" inputmode="decimal" value="2">
                                         </div>
@@ -372,6 +374,7 @@
                                     <div class="sx-coat-grid">
                                         <span class="sx-coat-layer">Клей 2</span>
                                         <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 2, мкм" id="coatUm1" type="text" inputmode="decimal" value="1">
+                                        <span class="sx-coat-delta mono" id="coatDelta1"></span>
                                         <div data-coat-mass hidden>
                                             <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Клей 2, сухой расход в г/м²" id="coatGsm1" type="text" inputmode="decimal" value="2">
                                         </div>
@@ -382,6 +385,7 @@
                                     <div class="sx-coat-grid">
                                         <span class="sx-coat-layer">Лак</span>
                                         <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Лак, мкм" id="coatUm2" type="text" inputmode="decimal" value="1">
+                                        <span class="sx-coat-delta mono" id="coatDelta2"></span>
                                         <div data-coat-mass hidden>
                                             <input class="mono sx-coat-input w-full font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" aria-label="Лак, сухой расход в г/м²" id="coatGsm2" type="text" inputmode="decimal" value="1,5">
                                         </div>

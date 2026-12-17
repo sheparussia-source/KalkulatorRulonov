@@ -1468,7 +1468,16 @@ input[type="range"].diam-slider::-moz-range-track {
     color: var(--sx-text-primary);
 }
 
+.sx-coat-details.has-mass .sx-coat-delta { display: none; }
+.sx-coat-grid > .mono.sx-coat-delta {
+    color: var(--sx-accent);
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
 .sx-coat-summary {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
     margin: 0;
     padding: 5px 9px;
     border-radius: 8px;

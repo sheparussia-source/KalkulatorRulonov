@@ -169,7 +169,8 @@ test('coatings: comma/dot fractional inputs, validation, hidden-field isolation,
 
     // Coat total must be formatted cleanly (2 decimals, not 8-decimal float noise)
     const totalText = element('coatTotal').textContent;
-    assert.match(totalText, /Полотно: 52,55 мкм/);
+    assert.ok(totalText.includes('Полотно: 50 + 0,8 + 1,25 + 0,5 = 52,55 мкм'));
+    assert.equal(element('coatDelta2').textContent, '+2,55 мкм');
     assert.match(totalText, /Масса покрытий: \+\d+,\d{2} кг \(\+5,4 г\/м²\)/);
     assert.doesNotMatch(totalText, /\d,\d{4,}/);
 

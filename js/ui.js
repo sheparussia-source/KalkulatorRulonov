@@ -541,8 +541,8 @@ let threeCtx = {
     prevY: 0,
     theta: Math.PI / 4,
     phi: Math.PI / 3.1,
-    radius: 2300,
-    targetY: 500
+    zoomFactor: 1,
+    bounds: null
 };
 
 function init3DViewer() {
@@ -656,20 +656,64 @@ function init3DViewer() {
 
     domEl.addEventListener('wheel', (e) => {
         e.preventDefault();
-        threeCtx.radius = Math.max(900, Math.min(6000, threeCtx.radius + e.deltaY * 1.4));
+        threeCtx.zoomFactor = Math.max(0.25, Math.min(4, threeCtx.zoomFactor * Math.exp(e.deltaY * 0.0008)));
         cameraDraw.request();
     }, { passive: false });
 
     update3DCameraPosition();
 }
 
+// Three r128 does not include instance transforms in Box3.setFromObject.
+// Cache the model bounds when geometry changes, excluding the floor grid.
+function palletBounds(group) {
+    const bounds = new THREE.Box3();
+    const box = new THREE.Box3();
+    const matrix = new THREE.Matrix4();
+    group.updateMatrixWorld(true);
+    group.traverse(mesh => {
+        if (!mesh.geometry) return;
+        const geometry = mesh.geometry;
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        if (!mesh.isInstancedMesh) {
+            bounds.union(box.copy(geometry.boundingBox).applyMatrix4(mesh.matrixWorld));
+            return;
+        }
+        for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, matrix);
+            matrix.premultiply(mesh.matrixWorld);
+            bounds.union(box.copy(geometry.boundingBox).applyMatrix4(matrix));
+        }
+    });
+    return bounds;
+}
+
 function update3DCameraPosition() {
-    if (!threeCtx.initialized) return;
-    const { camera, radius, theta, phi, targetY } = threeCtx;
-    camera.position.x = radius * Math.sin(phi) * Math.sin(theta);
-    camera.position.y = targetY + radius * Math.cos(phi);
-    camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
-    camera.lookAt(0, targetY * 0.85, 0);
+    const { camera, bounds, theta, phi, zoomFactor } = threeCtx;
+    if (!threeCtx.initialized || !bounds || bounds.isEmpty()) return;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const back = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+    const right = new THREE.Vector3().crossVectors(camera.up, back).normalize();
+    const up = new THREE.Vector3().crossVectors(back, right);
+    const tan = Math.tan(camera.fov * Math.PI / 360);
+    const offset = new THREE.Vector3();
+    let distance = 0;
+    let depth = 0;
+    // Keep room for the view buttons above and the mouse hint below.
+    for (let i = 0; i < 8; i++) {
+        offset.set((i & 1 ? bounds.max : bounds.min).x,
+                   (i & 2 ? bounds.max : bounds.min).y,
+                   (i & 4 ? bounds.max : bounds.min).z).sub(center);
+        const z = offset.dot(back);
+        depth = Math.max(depth, z);
+        distance = Math.max(distance, z + Math.max(
+            Math.abs(offset.dot(right)) / (tan * camera.aspect * 0.9),
+            Math.abs(offset.dot(up)) / (tan * 0.65)));
+    }
+    const radius = Math.max(depth + camera.near * 2, distance * zoomFactor);
+    camera.far = Math.max(15000, radius + depth + 1000);
+    camera.updateProjectionMatrix();
+    camera.position.copy(center).addScaledVector(back, radius);
+    camera.lookAt(center);
 }
 
 function set3DCameraPreset(preset) {
@@ -687,6 +731,7 @@ function set3DCameraPreset(preset) {
         threeCtx.theta = 0;
         threeCtx.phi = 0.09;
     }
+    threeCtx.zoomFactor = 1;
     update3DCameraPosition();
     render3DScene();
 }
@@ -847,7 +892,7 @@ function drawSideViewCanvas(calc) {
     const sheetPositionsY = [];
     const rollInstances = [];
     let sheetH = 0;
-    let previewHeightMm = calc.totalHeightMm;
+
 
     if (state.orientation === 'vertical') {
         const pts = (calc.geometry.points || []).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
@@ -855,9 +900,6 @@ function drawSideViewCanvas(calc) {
         const rollH = state.rollWidth;
         sheetH = calc.geometry.sheetHeight || 0;
         const previewTiers = calc.geometry.error ? (pts.length ? 1 : 0) : calc.effectiveTiers;
-        if (calc.geometry.error && previewTiers > 0) {
-            previewHeightMm = Math.round(palletWoodH + sheetH + rollH);
-        }
         let drawn = 0;
         for (let t = 0; t < previewTiers && drawn < MAX_PREVIEW_ROLLS; t++) {
             if (sheetH > 0) {
@@ -1003,11 +1045,7 @@ function drawSideViewCanvas(calc) {
         });
     }
 
-    threeCtx.targetY = Math.min(1400, Math.max(280, previewHeightMm * 0.45));
-    const recommendedRadius = Math.max(2200, previewHeightMm * 1.45, Math.max(pW, pH) * 1.85);
-    if (!threeCtx.isDragging) {
-        threeCtx.radius = Math.min(5000, recommendedRadius);
-    }
+    if (group.children.length) threeCtx.bounds = palletBounds(group);
     update3DCameraPosition();
     render3DScene();
 }
@@ -1338,9 +1376,18 @@ function updateUI(skipLengthInputSync = false, skipWeightInputSync = false) {
     if (coatTotalEl) {
         const extraGsm = dryCoatMass();
         const addedKg = (extraGsm * calc.areaSqM) / 1000;
-        coatTotalEl.textContent = 'Полотно: ' + coatNumber(calc.h_um) + ' мкм' +
+        let increment = 0;
+        const terms = [coatNumber(state.thicknessMicrons)];
+        for (const i of activeCoats()) {
+            const um = state['coatUm' + i];
+            increment += um;
+            terms.push(coatNumber(um));
+            const delta = document.getElementById('coatDelta' + i);
+            if (delta) delta.textContent = '+' + coatNumber(increment) + ' мкм';
+        }
+        coatTotalEl.textContent = 'Полотно: ' + terms.join(' + ') + ' = ' + coatNumber(calc.h_um) + ' мкм' +
             (state.weighCoats
-                ? ' · Масса покрытий: +' + formatCoatMassKg(addedKg) + ' кг (+' + coatNumber(extraGsm) + ' г/м²)'
+                ? '\nМасса покрытий: +' + formatCoatMassKg(addedKg) + ' кг (+' + coatNumber(extraGsm) + ' г/м²)'
                 : '');
     }
     const effThickEl = document.getElementById('lblEffectiveThickness');
