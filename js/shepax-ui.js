@@ -202,7 +202,7 @@
       if (top + p.height > window.innerHeight - gap && r.top - p.height - gap >= gap) {
         top = r.top - p.height - gap;
       }
-      var card = active.closest('.sx-coat-card');
+      var card = active.closest('.sx-coat-card, [data-material-fields]');
       if (card) {
         var bounds = card.getBoundingClientRect();
         if (bounds.right + gap + p.width <= document.documentElement.clientWidth - gap) {

@@ -647,6 +647,10 @@ label:has(input[id^="price"]):focus-within {
     border-color: #a78bfa;
 }
 
+.sx-3d-status[hidden] {
+    display: none;
+}
+
 .sx-3d-status {
     display: inline-flex;
     align-items: center;
